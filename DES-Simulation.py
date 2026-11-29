@@ -111,17 +111,21 @@ def reputation_update(env):
     passed_audit = Audit.audit_pass
     ejected = False
     if passed_audit:
-        fog_node.reputation = min([fog_node.reputation + IIMSC.rep_inc, IIMSC.rep_max])
-        fog_node.calc_reliability()
+        if IIMSC.theta_r > 0:
+            fog_node.reputation = min([fog_node.reputation + IIMSC.rep_inc, IIMSC.rep_max])
+            fog_node.calc_reliability()
         if VERBOSE:
             print(f"Fog node {fog_node.fog_id} reputation increased to {fog_node.reputation} at {env.now}")
     else:
         if not Audit.type:
-            fog_node.reputation -= IIMSC.rep_dec
-            fog_node.calc_reliability()
+            if IIMSC.theta_r > 0:
+                fog_node.reputation -= IIMSC.rep_dec
+                fog_node.calc_reliability()
         if Audit.type: # oracle audit
-            fog_node.reputation -= IIMSC.rep_dec
-            fog_node.collateral -= IIMSC.collateral_dec
+            if IIMSC.theta_r > 0:
+                fog_node.reputation -= IIMSC.rep_dec
+            if IIMSC.theta_d > 0:
+                fog_node.collateral -= IIMSC.collateral_dec
         if fog_node.collateral <= 0 or fog_node.reputation < IIMSC.rep_min:
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} is ejected from the system at {env.now}")
@@ -138,6 +142,7 @@ def honesty_decision(env, fog_node):
     if VERBOSE:
         print(f"Fog node {fog_node.fog_id} updating honesty at {env.now}")
     fog_node.update_honesty()
+    # TODO
 
 def state_update(env):
     fog_node = Audit.fog_node
