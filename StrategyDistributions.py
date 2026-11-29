@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 from scipy.stats import beta as BetaDist
 import numpy as np
+from enum import Enum
 
 ab_min = 2
 ab_max = 12
@@ -8,32 +9,79 @@ ab_max = 12
 R_min = 2
 R_max = 10
 
-D = 5 # deposit
-d_pen = 1 # collateral penalty
+# D = 5 # deposit
+# d_pen = 1 # collateral penalty
 
-def opportunistic_strat(r):
-    alpha = ab_max - (ab_max - ab_min) * ((r - R_min) / (R_max - R_min))
-    beta = ab_min + (ab_max - ab_min) * ((r - R_min) / (R_max - R_min))
-    return beta_sample(alpha, beta)
+class Strategy(Enum):
+    Aggressive = 0
+    Conservative = 1
+    Opportunistic = 2
+    Reactive = 3
 
-def progressive_strat(d): # collateral deposit remaining
-    alpha = ab_min + (ab_max - ab_min) * ((D - d) / (D - d_pen))
-    beta = ab_max - (ab_max - ab_min) * ((D - d) / (D - d_pen))
-    return beta_sample(alpha, beta)
+def initialize_ab(strategy, reliability=0):
+    match strategy:
+        case Strategy.Aggressive:
+            alpha = ab_min
+            beta = ab_max
+            return [alpha, beta]
+        case Strategy.Conservative:
+            alpha = ab_max
+            beta = ab_min
+            return [alpha, beta]
+        case Strategy.Opportunistic:
+            alpha = ab_max - (ab_max - ab_min) * reliability
+            beta = ab_min + (ab_max - ab_min) * reliability
+            return [alpha, beta]
+        case Strategy.Reactive:
+            alpha = (ab_min + ab_max) / 2
+            beta = alpha
+            return [alpha, beta]
+        case _:
+            print("Not a valid strategy")
 
-def balanced_strat():
-    ab_tilde = (ab_max + ab_min) / 2
-    return beta_sample(ab_tilde, ab_tilde)
+def opportunistic_ab(reliability):
+    alpha = ab_max - (ab_max - ab_min) * reliability
+    beta = ab_min + (ab_max - ab_min) * reliability
+    return [alpha, beta]
 
-def conservative_strat():
-    alpha = ab_max
-    beta = ab_min
-    return beta_sample(alpha, beta)
+def reactive_ab(alpha, beta, P, k):
+    alpha = alpha - k*(2*P-1)
+    beta = beta + k*(2*P-1)
+    return [alpha, beta]
 
-def aggressive_strat():
-    alpha = ab_min
-    beta = ab_max
-    return beta_sample(alpha, beta)
+# def opportunistic_strat(s):
+#     alpha = ab_max - (ab_max - ab_min) * ((s - R_min) / (R_max - R_min))
+#     beta = ab_min + (ab_max - ab_min) * ((s - R_min) / (R_max - R_min))
+#     return beta_sample(alpha, beta)
+#
+# def reactive_strat(P):
+#     mid = (ab_max + ab_min)/2
+#     alpha = mid - (ab_max - ab_min) * (delta)
+#     beta = mid + (ab_max - ab_min) * (delta)
+#     return beta_sample(alpha, beta)
+# # TODO
+
+
+# def progressive_strat(d): # collateral deposit remaining
+#     alpha = ab_min + (ab_max - ab_min) * ((D - d) / (D - d_pen))
+#     beta = ab_max - (ab_max - ab_min) * ((D - d) / (D - d_pen))
+#     return beta_sample(alpha, beta)
+
+# def balanced_strat():
+#     ab_tilde = (ab_max + ab_min) / 2
+#     return beta_sample(ab_tilde, ab_tilde)
+
+# def conservative_strat():
+#     alpha = ab_max
+#     beta = ab_min
+#     return beta_sample(alpha, beta)
+#
+# def aggressive_strat():
+#     alpha = ab_min
+#     beta = ab_max
+#     return beta_sample(alpha, beta)
+
+
 
 def partial_length():
     alpha = 1

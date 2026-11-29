@@ -12,7 +12,7 @@ import csv
 
 # Arrival Rates
 oracle_AR = 1
-IoT_AR = 40
+IoT_AR = 50
 oracle_iot_fraction =  oracle_AR/IoT_AR
 VERBOSE = False
 suffix = f"ar_{oracle_iot_fraction}_"
@@ -21,7 +21,30 @@ folder="sim"
 Audit = None
 
 fog_per = 500
-num_strategies = 5
+num_strategies = 4
+
+oracle_omega_min = 0.02
+oracle_omega_max = 0.1
+oracle_ar_dynamic = False
+
+theta_r = 0.5
+theta_d = 0.5
+
+# Modify the oracle arrival rate
+def arrival_rates(lower=True, dynamic=True):
+    if dynamic:
+        rand = np.random.uniform(0,1)
+        if rand < 0.1:
+            oracle_AR = oracle_omega_min*IoT_AR
+        elif rand > 0.9:
+            oracle_AR = oracle_omega_max*IoT_AR
+        else:
+            oracle_AR = (oracle_omega_min + (oracle_omega_max-oracle_omega_min)*rand)*IoT_AR
+    else:
+        if lower:
+            oracle_AR = oracle_omega_min*IoT_AR
+        else:
+            oracle_AR = oracle_omega_max*IoT_AR
 
 
 # Simpy Processes
@@ -89,11 +112,13 @@ def reputation_update(env):
     ejected = False
     if passed_audit:
         fog_node.reputation = min([fog_node.reputation + IIMSC.rep_inc, IIMSC.rep_max])
+        fog_node.calc_reliability()
         if VERBOSE:
             print(f"Fog node {fog_node.fog_id} reputation increased to {fog_node.reputation} at {env.now}")
     else:
         if not Audit.type:
             fog_node.reputation -= IIMSC.rep_dec
+            fog_node.calc_reliability()
         if Audit.type: # oracle audit
             fog_node.reputation -= IIMSC.rep_dec
             fog_node.collateral -= IIMSC.collateral_dec
@@ -103,6 +128,7 @@ def reputation_update(env):
             fog_node.active = False
             ejected = True
         else:
+            fog_node.calc_reliability()
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} has {fog_node.reputation} reputation and {fog_node.collateral} deposit remaining at {env.now}")
     state_update(env)
