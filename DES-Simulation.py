@@ -18,7 +18,7 @@ VERBOSE = False
 suffix = f"ar_{oracle_iot_fraction}_"
 suffix = suffix.replace('.','-')
 folder="sim"
-Audit = None
+# Audit = None
 
 fog_per = 500
 num_strategies = 4
@@ -29,6 +29,8 @@ oracle_ar_dynamic = False
 
 theta_r = 0.5
 theta_d = 0.5
+
+Audits = []
 
 # Modify the oracle arrival rate
 def arrival_rates(lower=True, dynamic=True):
@@ -48,20 +50,28 @@ def arrival_rates(lower=True, dynamic=True):
 
 
 # Simpy Processes
-def audit_selection_oracle(env):
+def audit_cycle_oracle(env):
     while True:
+        # Oracle Arrival
         interarrival = np.random.exponential(1./oracle_AR)
         yield env.timeout(interarrival)
         if not verify_continue(env):
             break # End
         if VERBOSE:
             print(f"Beginning full audit from oracle at {env.now}")
-        fn = AS.audit_selection(fog_nodes)
+        # Generate a random Request
+        req = FC.Request()
+
+        # Fog node selection
+        fog_node = AS.audit_selection(fog_nodes)
         if VERBOSE:
-            print(f"Selected fog node with id {fn.fog_id}")
-        honesty_decision(env, fn)
-        audit_observation(env,fn)
-def audit_selection_iot(env):
+            print(f"Selected fog node with id {fog_node.fog_id}")
+
+
+        honesty_decision(env, fog_node)
+        audit_observation(env,fog_node)
+
+def audit_cycle_iot(env):
     while True:
         interarrival = np.random.exponential(1./IoT_AR)
         yield env.timeout(interarrival)
@@ -69,47 +79,55 @@ def audit_selection_iot(env):
             break # End
         if VERBOSE:
             print(f"Beginning partial verification from IoT at {env.now}")
-        fn = AS.audit_selection(fog_nodes, False)
+        # Generate a random Request
+        req = FC.Request()
+
+        # Select fog node
+        fog_node = AS.audit_selection(fog_nodes, oracle=False) # IoT
         if VERBOSE:
-            print(f"Selected fog node with id {fn.fog_id}")
-        honesty_decision(env, fn)
-        audit_observation(env, fn, False)
+            print(f"Selected fog node with id {fog_node.fog_id}")
+        # Return fog honesty
+        h_fq = fog_node.process_request(req)
+        nu_q = FC.IoTDevices.partial_sample_length(req) # TODO Check this
 
-def audit_observation(env, fog_node, oracle=True):
-    passed_audit = True
+        # Verification costs
+        verification_cost = nu_q*req.cost
+        FC.IoTDevices.verification_costs.append(verification_cost)
 
-    # Audit
-    if oracle:
-        if fog_node.honesty < 1:
-            if VERBOSE:
-                print(f"Fog node {fog_node.fog_id} failed Oracle audit at {env.now}")
-            passed_audit = False
+        # Observation
+        eta_q = FC.IoTDevices.verification_pass_probability(h_fq, nu_q)
+        audit = None
+        if random() > eta_q: # fail audit
+            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=False)
+            Audits.append(audit)
         else:
-            if VERBOSE:
-                print(f"Fog node {fog_node.fog_id} passed Oracle audit at {env.now}")
-            #passed_audit = Truef
-    else: # IoT
+            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=True)
+            Audits.append(audit)
 
-        eta = IoT.prob_pass_audit(fog_node)
-        if random.random() > eta: # failure
-            if VERBOSE:
-                print(f"Fog node {fog_node.fog_id} failed IoT partial verification at {env.now}")
-            passed_audit = False
-        else:
-            if VERBOSE:
-                print(f"Fog node {fog_node.fog_id} passed IoT partial verification at {env.now}")
-            #passed_audit = True
-    global Audit
-    Audit = FC.Audit(fog_node, oracle, passed_audit)
-    #fog_node.update_rate(passed_audit)
-    service_payment(env)
-    reputation_update(env)
+        #audit_observation(env, audit)
+        service_payment(env, audit)
 
+def service_payment(env, audit):
+    fog_node = audit.fog_node
+    passed_audit = audit.audit_pass
+    oracle_audit = audit.oracle
+    # Service Payment
+    if passed_audit and not oracle_audit:
+        payment = audit.request.payment
+        fog_node.profit += payment
+        FC.IoTDevices.payments.append(payment)
 
-def reputation_update(env):
-    fog_node = Audit.fog_node
-    passed_audit = Audit.audit_pass
-    ejected = False
+    elif oracle_audit:
+        payment = audit.request.payment
+        fog_node.profit += payment
+        FC.Oracle.payments.append(payment)
+
+    reliability_update(env, audit)
+
+def reliability_update(env, audit):
+    fog_node = audit.fog_node
+    passed_audit = audit.audit_pass
+
     if passed_audit:
         if IIMSC.theta_r > 0:
             fog_node.reputation = min([fog_node.reputation + IIMSC.rep_inc, IIMSC.rep_max])
@@ -117,11 +135,11 @@ def reputation_update(env):
         if VERBOSE:
             print(f"Fog node {fog_node.fog_id} reputation increased to {fog_node.reputation} at {env.now}")
     else:
-        if not Audit.type:
+        if not audit.oracle:
             if IIMSC.theta_r > 0:
                 fog_node.reputation -= IIMSC.rep_dec
                 fog_node.calc_reliability()
-        if Audit.type: # oracle audit
+        if audit.oracle: # oracle audit
             if IIMSC.theta_r > 0:
                 fog_node.reputation -= IIMSC.rep_dec
             if IIMSC.theta_d > 0:
@@ -130,71 +148,77 @@ def reputation_update(env):
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} is ejected from the system at {env.now}")
             fog_node.active = False
-            ejected = True
+
         else:
             fog_node.calc_reliability()
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} has {fog_node.reputation} reputation and {fog_node.collateral} deposit remaining at {env.now}")
-    state_update(env)
+
+    state_update(env, audit)
 
 
-def honesty_decision(env, fog_node):
-    if VERBOSE:
-        print(f"Fog node {fog_node.fog_id} updating honesty at {env.now}")
-    fog_node.update_honesty()
-    # TODO
 
-def state_update(env):
-    fog_node = Audit.fog_node
+# def audit_observation(env, audit):
+#
+#     if VERBOSE:
+#         if audit.type: # oracle
+#             if audit.pass_audit:
+#                 print(f"Fog node {audit.fog_node.fog_id} failed Oracle audit at {env.now}")
+#             else:
+#                 print(f"Fog node {audit.fog_node.fog_id} passed Oracle audit at {env.now}")
+#
+#         else: # IoT
+#             if audit.pass_audit:
+#                 print(f"Fog node {audit.fog_node.fog_id} failed IoT partial verification at {env.now}")
+#             else:
+#                 print(f"Fog node {audit.fog_node.fog_id} passed IoT partial verification at {env.now}")
+#
+
+#
+# def honesty_decision(env, fog_node):
+#     if VERBOSE:
+#         print(f"Fog node {fog_node.fog_id} updating honesty at {env.now}")
+#     fog_node.update_honesty()
+#     # TODO
+
+def state_update(env, audit):
+    fog_node = audit.fog_node
     fn_strategy = fog_node.strategy
     if VERBOSE:
         print(f"Updating state at {env.now} for {fn_strategy.name} strategy")
 
+    strat_fog_rel = [f.reliability for f in fog_nodes if f.active and f.strategy == fn_strategy]
     strat_fog_reps = [f.reputation for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_reps_coll_weighted = [f.reputation*f.collateral for f in fog_nodes if f.active and f.strategy == fn_strategy]
     strat_fog_collateral = [f.collateral for f in fog_nodes if f.active and f.strategy == fn_strategy]
     strat_fog_profits = [(f.profit) for f in fog_nodes
                                      if f.strategy == fn_strategy]
-    # strat_fog_reliability = [((f.reputation-2)/8.*f.collateral/5.) for f in fog_nodes
-    #                          if f.active and f.strategy == fn_strategy]
 
-    strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_rep_avg, fog_count = np.nan, 0
-    #strat_rep_avg_cw = np.nan
-    if len(strat_fog_reps) > 0:
-        strat_rep_avg, fog_count = np.mean(strat_fog_reps), len(strat_fog_reps)
+    #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
+    strat_rel_avg, fog_count = np.nan, 0
+    if len(strat_fog_rel) > 0:
+        strat_rel_avg, fog_count = np.mean(strat_fog_rel), len(strat_fog_rel)
 
     strat_profit_avg = np.nan
     if len(strat_fog_profits) > 0:
         strat_profit_avg = np.mean(strat_fog_profits)
-    # strat_reliability_avg = np.nan
-    # if len(strat_fog_reliability) > 0:
-    #     strat_reliability_avg = np.mean(strat_fog_reliability)
-    strat_honesty_avg = np.nan
-    if len(strat_fog_honesty) > 0:
-        strat_honesty_avg = np.mean(strat_fog_honesty)
+    strat_reliability_avg = np.nan
+    # if len(strat_fog_rel) > 0:
+    #     strat_reliability_avg = np.mean(strat_fog_rel)
+    # strat_honesty_avg = np.nan
+    # if len(strat_fog_honesty) > 0:
+    #     strat_honesty_avg = np.mean(strat_fog_honesty)
     strat_collateral_avg = np.nan
     if len(strat_fog_collateral) > 0:
         strat_collateral_avg = np.mean(strat_fog_collateral)
 
     # Append to csv
 
-    new_row = [env.now, Audit.audit_cycle, fn_strategy.name, fog_count, strat_rep_avg, strat_collateral_avg, strat_profit_avg,  Audit.type, Audit.audit_pass]
+    new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_collateral_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
     with open(csvfile_name, 'a', newline='') as csvfile:
         writer = csv.writer(csvfile)
         writer.writerow(new_row)
 
-def service_payment(env):
-    fog_node = Audit.fog_node
-    passed_audit = Audit.audit_pass
-    oracle_audit = Audit.type
-    # Service Payment
-    cost, payment = IoT.cost_payment()
-    fog_node.profit -= fog_node.honesty * cost
-    if passed_audit or oracle_audit:
-        fog_node.profit += payment
-    if not passed_audit:
-        fog_node.profit -= IIMSC.collateral_dec
+
 
 def verify_continue(env):
     active_count = len([f for f in fog_nodes if f.active])
@@ -240,6 +264,6 @@ for sim in range(0, 50):
 
     ######### Simpy #########
     env = simpy.Environment()
-    env.process(audit_selection_oracle(env))
-    env.process(audit_selection_iot(env))
+    env.process(audit_cycle_oracle(env))
+    env.process(audit_cycle_iot(env))
     env.run(until=5000)

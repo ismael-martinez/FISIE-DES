@@ -26,12 +26,19 @@ class IIMSC:
         cls.theta_r = r
         cls.theta_d = 1-r
 
+class Oracle:
+    payments = []
+
 # static
 class IoTDevices:
     alpha = 1
     beta = 10
+    verification_costs = []
+    payments=[]
     @staticmethod
-    def partial_sample_length():
+    def partial_sample_length(request):
+        # TODO
+        if random() < 0.2: return 0
         return BetaDist.rvs(1, 10)
 
     @staticmethod
@@ -39,27 +46,20 @@ class IoTDevices:
         return 10*BetaDist.rvs(2,5)
 
     @staticmethod
-    def prob_pass_audit(fog_node):
-        if random() < 0.2: # No partial verification
-            return 1
+    def verification_pass_probability(honesty_factor, verification_factor):
         Audit.audit_cycle += 1
-        ell = IoTDevices.partial_sample_length()
-        h = fog_node.honesty
-        if ell > h:
+        # if verification_factor >= 1: # No partial verification
+        #     return 1
+        # TODO check this
+        if verification_factor > honesty_factor:
             return 0
-        elif ell == 0 or h == 1:
+        elif verification_factor == 0 or honesty_factor == 1:
             return 1
         else: # 0 < ell <= h < 1
-            eta = (h-ell)/(1-ell)
-            if eta > h:
+            eta = (honesty_factor-verification_factor)/(1-verification_factor)
+            if eta > honesty_factor:
                 print("Error, eta > h")
             return eta
-
-    @staticmethod
-    def cost_payment():
-        cost = np_rand.gamma(3, 0.2) # The cost of the request
-        payment = cost * (1 + BetaDist.rvs(2, 10))
-        return [cost, payment]
 
 
 class FogNode:
@@ -79,6 +79,7 @@ class FogNode:
         self.pass_rate = np.nan
         self.reliability = self.calc_reliability()
 
+
         if self.strategy == Strategy.Opportunistic:
             self.alpha, self.beta = BD.initialize_ab(strat, self.reliability)
         else:
@@ -93,6 +94,8 @@ class FogNode:
         return IIMSC.theta_r*rep_standardized + IIMSC.theta_d*col_standardized
 
     def update_honesty(self):
+        self.honesty = ...
+        # TODO
         match self.strategy:
             case Strategy.Aggressive:
                 self.honesty = BD.aggressive_strat()
@@ -111,16 +114,23 @@ class FogNode:
         self.audits_passed += (audit_passed == 1)
         self.pass_rate = self.audits_passed / self.audit_total
 
+    # Return honesty_factor \in [0,1]
+    def process_request(self, request):
+        honesty_factor = BD.beta_sample(self.alpha, self.beta)
+        self.profit -= honesty_factor*request.cost
+
+    def receive_payment(self, payment):
+        self.profit += payment
 
 
 class Audit:
     audit_cycle = 1
-    def __init__(self, fnode, oracle=True, audit_pass = True):
-        self.fog_node = fnode
-        self.type = (oracle == True)
+    def __init__(self, fog_node, request, oracle=True, audit_pass = True):
+        self.fog_node = fog_node
+        self.oracle = (oracle == True)
         self.audit_pass = (audit_pass == True)
         self.audit_cycle = Audit.audit_cycle
-
+        self.request = request
 
 class Request:
     req_id = 1
@@ -131,6 +141,8 @@ class Request:
         self.size = k1*np_rand.gamma(2, 0.5) #\alpha = 3, \beta=5
         self.cost = self.overhead + k2* self.size
         # Gives expected cost of 1.05
+
+        self.payment = self.cost * (1 + BetaDist.rvs(2, 10))
 
     def get_request(self):
         return [self.size, self.cost]
