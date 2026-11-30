@@ -44,9 +44,9 @@ def opportunistic_ab(reliability):
     beta = ab_min + (ab_max - ab_min) * reliability
     return [alpha, beta]
 
-def reactive_ab(alpha, beta, P, k):
-    alpha = alpha - k*(2*P-1)
-    beta = beta + k*(2*P-1)
+def reactive_ab(alpha, beta, P, k=2):
+    alpha = max(ab_min, min(alpha - k*(2*P-1), ab_max))
+    beta = max(ab_min, min(beta + k*(2*P-1), ab_max))
     return [alpha, beta]
 
 # def opportunistic_strat(s):

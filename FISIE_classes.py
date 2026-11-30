@@ -27,6 +27,7 @@ class IIMSC:
         cls.theta_d = 1-r
 
 class Oracle:
+    verification_costs = []
     payments = []
 
 # static
@@ -85,7 +86,7 @@ class FogNode:
         else:
             self.alpha, self.beta = BD.initialize_ab(strat)
 
-        self.update_honesty() # initial honesty
+        #self.update_honesty() # initial honesty
         FogNode.fog_id+=1
 
     def calc_reliability(self):
@@ -93,26 +94,31 @@ class FogNode:
         col_standardized = self.collateral/IIMSC.deposit
         return IIMSC.theta_r*rep_standardized + IIMSC.theta_d*col_standardized
 
-    def update_honesty(self):
-        self.honesty = ...
-        # TODO
-        match self.strategy:
-            case Strategy.Aggressive:
-                self.honesty = BD.aggressive_strat()
-            case Strategy.Conservative:
-                self.honesty = BD.conservative_strat()
-            case Strategy.Opportunistic:
-                self.honesty = BD.opportunistic_strat(self.reliability)
-            case Strategy.Reactive:
-                self.honesty = BD.reactive_strat(self.reliability-self.reliability0)
+    def update_ab_reactive(self, P):
+        BD.reactive_ab(self.alpha, self.beta, P)
+    def update_ab_opp(self):
+        BD.opportunistic_ab(self.reliability)
 
-            case _:
-                print("Not a valid strategy")
-
-    def update_rate(self, audit_passed):
-        self.audit_total += 1
-        self.audits_passed += (audit_passed == 1)
-        self.pass_rate = self.audits_passed / self.audit_total
+    # def update_honesty(self):
+    #     self.honesty = ...
+    #     # TODO
+    #     match self.strategy:
+    #         case Strategy.Aggressive:
+    #             self.honesty = BD.aggressive_strat()
+    #         case Strategy.Conservative:
+    #             self.honesty = BD.conservative_strat()
+    #         case Strategy.Opportunistic:
+    #             self.honesty = BD.opportunistic_strat(self.reliability)
+    #         case Strategy.Reactive:
+    #             self.honesty = BD.reactive_strat(self.reliability-self.reliability0)
+    #
+    #         case _:
+    #             print("Not a valid strategy")
+    #
+    # def update_rate(self, audit_passed):
+    #     self.audit_total += 1
+    #     self.audits_passed += (audit_passed == 1)
+    #     self.pass_rate = self.audits_passed / self.audit_total
 
     # Return honesty_factor \in [0,1]
     def process_request(self, request):

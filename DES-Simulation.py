@@ -9,6 +9,8 @@ from FISIE_classes import IIMSC
 import AuditSelection as AS
 import numpy as np
 import csv
+from random import random
+from StrategyDistributions import Strategy
 
 # Arrival Rates
 oracle_AR = 1
@@ -67,9 +69,28 @@ def audit_cycle_oracle(env):
         if VERBOSE:
             print(f"Selected fog node with id {fog_node.fog_id}")
 
+        # Return fog honesty
+        h_fq = fog_node.process_request(req)
 
-        honesty_decision(env, fog_node)
-        audit_observation(env,fog_node)
+        # Verification costs
+        verification_cost = req.cost
+        FC.Oracle.verification_costs.append(verification_cost)
+
+        # Observation
+        audit = None
+        if h_fq < 1:  # fail audit
+            audit = FC.Audit(fog_node, req, oracle=True, audit_pass=False)
+            Audits.append(audit)
+        else:
+            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=True)
+            Audits.append(audit)
+
+        service_payment(env, audit)
+
+        reliability_update(env, audit)
+
+        state_update(env, audit)
+
 
 def audit_cycle_iot(env):
     while True:
@@ -81,13 +102,13 @@ def audit_cycle_iot(env):
             print(f"Beginning partial verification from IoT at {env.now}")
         # Generate a random Request
         req = FC.Request()
-
         # Select fog node
         fog_node = AS.audit_selection(fog_nodes, oracle=False) # IoT
         if VERBOSE:
             print(f"Selected fog node with id {fog_node.fog_id}")
         # Return fog honesty
         h_fq = fog_node.process_request(req)
+        # IoT partial fraction
         nu_q = FC.IoTDevices.partial_sample_length(req) # TODO Check this
 
         # Verification costs
@@ -107,22 +128,32 @@ def audit_cycle_iot(env):
         #audit_observation(env, audit)
         service_payment(env, audit)
 
+        reliability_update(env, audit)
+
+        state_update(env, audit)
+
+
 def service_payment(env, audit):
     fog_node = audit.fog_node
     passed_audit = audit.audit_pass
     oracle_audit = audit.oracle
+    P = 0
     # Service Payment
-    if passed_audit and not oracle_audit:
-        payment = audit.request.payment
-        fog_node.profit += payment
-        FC.IoTDevices.payments.append(payment)
-
-    elif oracle_audit:
+    if oracle_audit:
         payment = audit.request.payment
         fog_node.profit += payment
         FC.Oracle.payments.append(payment)
+        P=1
 
-    reliability_update(env, audit)
+    elif passed_audit: # IoT case
+        payment = audit.request.payment
+        fog_node.profit += payment
+        FC.IoTDevices.payments.append(payment)
+        P=1
+
+    if audit.fog_node.strategy == Strategy.Reactive:
+        audit.fog_node.update_ab_reactive(P)
+
 
 def reliability_update(env, audit):
     fog_node = audit.fog_node
@@ -154,8 +185,8 @@ def reliability_update(env, audit):
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} has {fog_node.reputation} reputation and {fog_node.collateral} deposit remaining at {env.now}")
 
-    state_update(env, audit)
-
+    if audit.fog_node.strategy == Strategy.Opportunistic:
+        audit.fog_node.update_ab_opp()
 
 
 # def audit_observation(env, audit):
