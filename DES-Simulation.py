@@ -18,24 +18,21 @@ from StrategyDistributions import Strategy
 
 # todo fix
 # Arrival Rates
-oracle_AR = 1
-IoT_AR = 50
-oracle_iot_fraction =  oracle_AR/IoT_AR
+# oracle_AR = 1
+# IoT_AR = 50
+# oracle_iot_fraction =  oracle_AR/IoT_AR
 VERBOSE = False
-suffix = f"ar_{oracle_iot_fraction}_"
-suffix = suffix.replace('.','-')
-folder="sim"
 # Audit = None
 
 fog_per = 500
 num_strategies = 4
 
-oracle_omega_min = 0.02
-oracle_omega_max = 0.1
-oracle_ar_dynamic = False
+# oracle_omega_min = 0.02
+# oracle_omega_max = 0.1
+# oracle_ar_dynamic = False
 
-theta_r = 0.5
-theta_d = 0.5
+# theta_r = 0.5
+# theta_d = 0.5
 
 Audits = []
 
@@ -45,7 +42,7 @@ Audits = []
 def audit_cycle_oracle(env):
     while True:
         # Oracle Arrival
-        interarrival = np.random.exponential(1./oracle_AR)
+        interarrival = np.random.exponential(1./IIMSC.oracle_AR)
         yield env.timeout(interarrival)
         if not verify_continue(env):
             break # End
@@ -84,7 +81,7 @@ def audit_cycle_oracle(env):
 
 def audit_cycle_iot(env):
     while True:
-        interarrival = np.random.exponential(1./IoT_AR)
+        interarrival = np.random.exponential(1./IIMSC.IoT_AR)
         yield env.timeout(interarrival)
         if not verify_continue(env):
             break # End
@@ -278,9 +275,13 @@ class IoTFogEnv:
         IIMSC.initialize_profile(profile_name, **cfg)
 
 
+
+
+
 ### Simulation #######################
 
-
+profile = "strategy"
+subprofile = None
 
 for sim in range(0, 50):
     print(f"Simulation {sim}")
@@ -306,6 +307,10 @@ for sim in range(0, 50):
     payment_state = []
     # Store states in csv file
 
+    suffix = f"ar_{profile}"
+    if subprofile is not None:
+        suffix += f"_{subprofile}"
+    folder = "sim"
 
     # initialize environment
     simProfile = IoTFogEnv("strategy")
