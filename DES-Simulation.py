@@ -200,7 +200,7 @@ def reliability_update(env, audit):
 #     if VERBOSE:
 #         print(f"Fog node {fog_node.fog_id} updating honesty at {env.now}")
 #     fog_node.update_honesty()
-#     # TODO
+#     # TODO other states
 
 def state_update(env, audit):
     fog_node = audit.fog_node
@@ -224,22 +224,13 @@ def state_update(env, audit):
         strat_profit_avg = np.nan
         if len(strat_fog_profits) > 0:
             strat_profit_avg = np.mean(strat_fog_profits)
-        # strat_rep_avg = np.nan
-        # if len(strat_fog_reps) > 0:
-        #     strat_rep_avg = np.mean(strat_fog_reps)
-        # strat_honesty_avg = np.nan
-        # if len(strat_fog_honesty) > 0:
-        #     strat_honesty_avg = np.mean(strat_fog_honesty)
-        # strat_collateral_avg = np.nan
-        # if len(strat_fog_collateral) > 0:
-        #     strat_collateral_avg = np.mean(strat_fog_collateral)
 
         # Append to csv
 
         new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
-        with open(csvfile_name, 'a', newline='') as csvfile:
-            writer = csv.writer(csvfile)
-            writer.writerow(new_row)
+        FC.Simulation.append_to_file(new_row)
+
+    elif IIMSC.policy == ...
 
 
 
@@ -315,14 +306,34 @@ for sim in range(0, 50):
     # initialize environment
     simProfile = IoTFogEnv("strategy")
 
+    reliability_init = FNS.fog_nodes[0].reliability
     if FC.Simulation.profile == "strategy":
-        csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder,suffix, sim)
         fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_result']
         FC.Simulation.initialize_profile(csvfile_name, fieldnames)
 
         for s in range(num_strategies):
-            first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit, 0]
+            first_row = [0, 0, FC.Strategy(s).name, fog_per, reliability_init, 0, np.nan, np.nan]
             FC.Simulation.append_to_file(first_row)
+
+    elif FC.Simulation.profile == "ablation":
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim)
+        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'audit_type',
+                      'audit_result']
+        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+
+        first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, np.nan, np.nan]
+        FC.Simulation.append_to_file(first_row)
+
+    elif FC.Simulation.profile == "oracle":
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim)
+        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'verification_cost', 'false_payments', 'audit_type',
+                      'audit_result']
+        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+
+        first_row = [0, 0, (fog_per * num_strategies), 0, 0, np.nan, np.nan]
+        FC.Simulation.append_to_file(first_row)
+
 
     ######### Simpy #########
     env = simpy.Environment()
