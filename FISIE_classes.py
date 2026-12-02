@@ -4,8 +4,35 @@ from StrategyDistributions import Strategy
 from random import random
 import numpy.random as np_rand
 import numpy as np
+import csv
 
 # static
+class Simulation:
+    profile = ""
+    filename = ""
+    fileheaders = None
+
+    @classmethod
+    def initialize_profile(cls, profile_name, theta_r, omega_policy):
+        cls.profile = profile_name
+        IIMSC.theta(theta_r)
+        IIMSC.set_omega_policy(omega_policy)
+
+    @classmethod
+    def initialize_file(cls, filename, fileheaders):
+        cls.filename = filename
+        cls.fileheaders = fileheaders
+
+        with open(cls.filename, 'w', newline='') as csvfile:
+            writer = csv.DictWriter(csvfile, fieldnames=cls.fileheaders)
+            writer.writeheader()
+
+    @classmethod
+    def append_to_file(cls, row):
+        with open(cls.filename, 'a', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(row)
+
 class IIMSC:
     rep_min = 2  # R_min
     rep_max = 10  # R_max
@@ -24,13 +51,6 @@ class IIMSC:
     omega_max = 0.1
     omega = omega_min
 
-    profile = ""
-
-    @classmethod
-    def initialize_profile(cls, profile_name, theta_r, omega_policy):
-        cls.profile = profile_name
-        cls.theta(theta_r)
-        cls.set_omega_policy(omega_policy)
 
     @classmethod
     def theta(cls, theta_r):

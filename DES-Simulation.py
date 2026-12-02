@@ -226,38 +226,38 @@ def state_update(env, audit):
     if VERBOSE:
         print(f"Updating state at {env.now} for {fn_strategy.name} strategy")
 
-    strat_fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_profits = [(f.profit) for f in FNS.fog_nodes
-                                     if f.strategy == fn_strategy]
 
-    #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_rel_avg, fog_count = np.nan, 0
-    if len(strat_fog_rel) > 0:
-        strat_rel_avg, fog_count = np.mean(strat_fog_rel), len(strat_fog_rel)
+    if IIMSC.policy == "strategy":
+        strat_fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+        # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+        # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+        strat_fog_profits = [(f.profit) for f in FNS.fog_nodes
+                                         if f.strategy == fn_strategy]
 
-    strat_profit_avg = np.nan
-    if len(strat_fog_profits) > 0:
-        strat_profit_avg = np.mean(strat_fog_profits)
-    strat_rep_avg = np.nan
-    if len(strat_fog_reps) > 0:
-        strat_rep_avg = np.mean(strat_fog_reps)
-    # strat_honesty_avg = np.nan
-    # if len(strat_fog_honesty) > 0:
-    #     strat_honesty_avg = np.mean(strat_fog_honesty)
-    strat_collateral_avg = np.nan
-    if len(strat_fog_collateral) > 0:
-        strat_collateral_avg = np.mean(strat_fog_collateral)
+        #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
+        strat_rel_avg, fog_count = np.nan, 0
+        if len(strat_fog_rel) > 0:
+            strat_rel_avg, fog_count = np.mean(strat_fog_rel), len(strat_fog_rel)
 
-    # TODO costs of verification
+        strat_profit_avg = np.nan
+        if len(strat_fog_profits) > 0:
+            strat_profit_avg = np.mean(strat_fog_profits)
+        # strat_rep_avg = np.nan
+        # if len(strat_fog_reps) > 0:
+        #     strat_rep_avg = np.mean(strat_fog_reps)
+        # strat_honesty_avg = np.nan
+        # if len(strat_fog_honesty) > 0:
+        #     strat_honesty_avg = np.mean(strat_fog_honesty)
+        # strat_collateral_avg = np.nan
+        # if len(strat_fog_collateral) > 0:
+        #     strat_collateral_avg = np.mean(strat_fog_collateral)
 
-    # Append to csv
+        # Append to csv
 
-    new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_rep_avg, strat_collateral_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
-    with open(csvfile_name, 'a', newline='') as csvfile:
-        writer = csv.writer(csvfile)
-        writer.writerow(new_row)
+        new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
+        with open(csvfile_name, 'a', newline='') as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(new_row)
 
 
 
@@ -320,19 +320,19 @@ for sim in range(0, 50):
     # Payment - Cost over time
     payment_state = []
     # Store states in csv file
-    fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_reputation', 'avg_collateral', 'avg_profit',  'audit_type', 'audit_result']
 
-    csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
-    with open(csvfile_name, 'w', newline='') as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        writer.writeheader()
-        writer = csv.writer(csvfile)
-        for s in range(num_strategies):
-            first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit,  0]
-            writer.writerow(first_row)
 
     # initialize environment
     simProfile = IoTFogEnv("strategy")
+
+    if FC.Simulation.profile == "strategy":
+        csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
+        fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_result']
+        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+
+        for s in range(num_strategies):
+            first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit, 0]
+            FC.Simulation.append_to_file(first_row)
 
     ######### Simpy #########
     env = simpy.Environment()
