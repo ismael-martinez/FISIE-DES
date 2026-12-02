@@ -47,10 +47,13 @@ class IIMSC:
     theta_d = 0.5
     # omega policy
     omega_policy="" # "mid", "min", "max", "dynamic"
-    omega_min = 0.02
-    omega_max = 0.1
+    omega_min = 1
+    omega_max = 5
     omega = omega_min
 
+    # Arrival rates
+    IoT_AR = 50
+    oracle_AR = omega*IoT_AR # placeholder
 
     @classmethod
     def theta(cls, theta_r):
@@ -71,10 +74,13 @@ class IIMSC:
         elif omega_policy == "dynamic":
             cls.dynamic_omega()
 
+        cls.oracle_AR = cls.omega*cls.IoT_AR
+
     @classmethod
     def dynamic_omega(cls):
         s_avg = cls.average_reliability()
         cls.omega = cls.omega_min + (cls.omega_max - cls.omega_min) * s_avg
+        cls.oracle_AR = cls.omega * cls.IoT_AR
 
     @classmethod
     def average_reliability(cls):

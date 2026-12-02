@@ -16,7 +16,7 @@ from StrategyDistributions import Strategy
 
 
 
-
+# todo fix
 # Arrival Rates
 oracle_AR = 1
 IoT_AR = 50
@@ -39,21 +39,6 @@ theta_d = 0.5
 
 Audits = []
 
-# Modify the oracle arrival rate
-def arrival_rates(lower=True, dynamic=True):
-    if dynamic:
-        rand = np.random.uniform(0,1)
-        if rand < 0.1:
-            oracle_AR = oracle_omega_min*IoT_AR
-        elif rand > 0.9:
-            oracle_AR = oracle_omega_max*IoT_AR
-        else:
-            oracle_AR = (oracle_omega_min + (oracle_omega_max-oracle_omega_min)*rand)*IoT_AR
-    else:
-        if lower:
-            oracle_AR = oracle_omega_min*IoT_AR
-        else:
-            oracle_AR = oracle_omega_max*IoT_AR
 
 
 # Simpy Processes
