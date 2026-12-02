@@ -265,42 +265,6 @@ def verify_continue(env):
     return True
 
 
-
-
-for sim in range(0, 50):
-    print(f"Simulation {sim}")
-    random.seed = seed_base + sim
-    # Reset Audit cycle count
-    FC.Audit.audit_cycle = 0
-
-    ####### Setup #######
-
-    # f fog nodes per strategy (5)
-    fog_nodes = [None]*(fog_per * num_strategies)
-    for s in range(num_strategies):
-        for f in range(fog_per):
-            idx = f + s*fog_per
-            fog_nodes[idx] = FC.FogNode(FC.Strategy(s))
-
-    ###### State variables ######
-
-    # Reputation over time
-    rep_state = []
-    # Payment - Cost over time
-    payment_state = []
-    # Store states in csv file
-    fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_reputation', 'avg_collateral', 'avg_profit',  'audit_type', 'audit_result']
-
-    csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
-    with open(csvfile_name, 'w', newline='') as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        writer.writeheader()
-        writer = csv.writer(csvfile)
-        for s in range(num_strategies):
-            first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit,  0]
-            writer.writerow(first_row)
-
-
 class IoTFogEnv:
     PROFILES = {
         "strategy": {
@@ -325,6 +289,47 @@ class IoTFogEnv:
             cfg = self.PROFILES[profile_name][subprofile]
         IIMSC.initialize_profile(profile_name, **cfg)
 
+
+### Simulation #######################
+
+
+
+for sim in range(0, 50):
+    print(f"Simulation {sim}")
+    random.seed = seed_base + sim
+    # Reset Audit cycle count
+    FC.Audit.audit_cycle = 0
+
+    ####### Setup #######
+
+    # # f fog nodes per strategy (5)
+    # fog_nodes = [None]*(fog_per * num_strategies)
+    # for s in range(num_strategies):
+    #     for f in range(fog_per):
+    #         idx = f + s*fog_per
+    #         fog_nodes[idx] = FC.FogNode(FC.Strategy(s))
+    FC.FogNodeSet.initialize_list(fog_per, num_strategies)
+
+    ###### State variables ######
+
+    # Reputation over time
+    rep_state = []
+    # Payment - Cost over time
+    payment_state = []
+    # Store states in csv file
+    fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_reputation', 'avg_collateral', 'avg_profit',  'audit_type', 'audit_result']
+
+    csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
+    with open(csvfile_name, 'w', newline='') as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+        writer.writeheader()
+        writer = csv.writer(csvfile)
+        for s in range(num_strategies):
+            first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit,  0]
+            writer.writerow(first_row)
+
+    # initialize environment
+    simProfile = IoTFogEnv("strategy")
 
     ######### Simpy #########
     env = simpy.Environment()

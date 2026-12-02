@@ -9,17 +9,20 @@ import numpy as np
 class IIMSC:
     rep_min = 2  # R_min
     rep_max = 10  # R_max
-    rep_init = 7 # R_init
+    rep_init = 6 # R_init
     rep_inc = 1  # r^+
     rep_dec = 2  # r^-
     collateral_dec = 1  # d^-
-    deposit = 3  # D
+    deposit = 4  # D
 
     # default is 50/50
     theta_r = 0.5
     theta_d = 0.5
     # omega policy
-    omega_policy=""
+    omega_policy="" # "mid", "min", "max", "dynamic"
+    omega_min = 0.02
+    omega_max = 0.1
+    omega = omega_min
 
     profile = ""
 
@@ -27,9 +30,7 @@ class IIMSC:
     def initialize_profile(cls, profile_name, theta_r, omega_policy):
         cls.profile = profile_name
         cls.theta(theta_r)
-        cls.omega_policy = omega_policy
-
-
+        cls.set_omega_policy(omega_policy)
 
     @classmethod
     def theta(cls, theta_r):
@@ -37,6 +38,24 @@ class IIMSC:
             raise ValueError("theta_r must be between 0 and 1")
         cls.theta_r = theta_r
         cls.theta_d = 1-theta_r
+
+    @classmethod
+    def set_omega_policy(cls, omega_policy):
+        cls.omega_policy = omega_policy
+        if omega_policy == "mid":
+            cls.omega = (cls.omega_min+cls.omega_max)/2
+        elif omega_policy == "min":
+            cls.omega = cls.omega_min
+        elif omega_policy == "max":
+            cls.omega = cls.omega_max
+        elif omega_policy == "dynamic":
+            s_avg = cls.average_reliability()
+            cls.omega = cls.omega_min + (cls.omega_max - cls.omega_min)*s_avg
+
+    @classmethod
+    def average_reliability(cls):
+        fog_node_rels = [f.reliability for f in FogNodeSet.fog_nodes if f.active]
+        return np.mean(fog_node_rels)
 
 class Oracle:
     verification_costs = []
@@ -72,6 +91,7 @@ class IoTDevices:
             return eta
 
 
+
 class FogNode:
     fog_id = 0
     def __init__(self, strat):
@@ -87,7 +107,7 @@ class FogNode:
         self.audit_total = 0
         self.audits_passed = 0
         self.pass_rate = np.nan
-        self.reliability = self.calc_reliability()
+        self.reliability = self.calc_reliability() # in [0,1]
 
 
         if self.strategy == Strategy.Opportunistic:
@@ -100,7 +120,7 @@ class FogNode:
 
     def calc_reliability(self):
         rep_standardized = (self.reputation - IIMSC.rep_min)/(IIMSC.rep_max - IIMSC.rep_min)
-        col_standardized = self.collateral/IIMSC.deposit
+        col_standardized = (self.collateral-IIMSC.collateral_dec)/(IIMSC.deposit-IIMSC.collateral_dec)
         return IIMSC.theta_r*rep_standardized + IIMSC.theta_d*col_standardized
 
     def update_ab_reactive(self, P):
@@ -136,6 +156,17 @@ class FogNode:
 
     def receive_payment(self, payment):
         self.profit += payment
+
+class FogNodeSet:
+    fog_nodes = []
+    @classmethod
+    def initialize_list(cls, fog_per, num_strategies):
+        # f fog nodes per strategy (5)
+        cls.fog_nodes = [None] * (fog_per * num_strategies)
+        for s in range(num_strategies):
+            for f in range(fog_per):
+                idx = f + s * fog_per
+                cls.fog_nodes[idx] = FogNode(Strategy(s))
 
 
 class Audit:
