@@ -190,8 +190,11 @@ def reliability_update(env, audit):
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} has {fog_node.reputation} reputation and {fog_node.collateral} deposit remaining at {env.now}")
 
+    # Update adaptive profiles
     if audit.fog_node.strategy == Strategy.Opportunistic:
         audit.fog_node.update_ab_opp()
+    if IIMSC.omega_policy == "dynamic":
+        IIMSC.dynamic_omega()
 
 
 # def audit_observation(env, audit):
