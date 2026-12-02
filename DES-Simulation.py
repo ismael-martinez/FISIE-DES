@@ -5,7 +5,7 @@ import simpy
 
 import FISIE_classes as FC
 from FISIE_classes import IoTDevices as IoT
-from FISIE_classes import IIMSC
+from FISIE_classes import IIMSC, FogNodeSet as FNS
 import AuditSelection as AS
 import numpy as np
 import csv
@@ -70,7 +70,7 @@ def audit_cycle_oracle(env):
         req = FC.Request()
 
         # Fog node selection
-        fog_node = AS.audit_selection(fog_nodes)
+        fog_node = AS.audit_selection(FNS.fog_nodes)
         if VERBOSE:
             print(f"Selected fog node with id {fog_node.fog_id}")
 
@@ -108,7 +108,7 @@ def audit_cycle_iot(env):
         # Generate a random Request
         req = FC.Request()
         # Select fog node
-        fog_node = AS.audit_selection(fog_nodes, oracle=False) # IoT
+        fog_node = AS.audit_selection(FNS.fog_nodes, oracle=False) # IoT
         if VERBOSE:
             print(f"Selected fog node with id {fog_node.fog_id}")
         # Return fog honesty
@@ -223,10 +223,10 @@ def state_update(env, audit):
     if VERBOSE:
         print(f"Updating state at {env.now} for {fn_strategy.name} strategy")
 
-    strat_fog_rel = [f.reliability for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_reps = [f.reputation for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_collateral = [f.collateral for f in fog_nodes if f.active and f.strategy == fn_strategy]
-    strat_fog_profits = [(f.profit) for f in fog_nodes
+    strat_fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+    strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+    strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+    strat_fog_profits = [(f.profit) for f in FNS.fog_nodes
                                      if f.strategy == fn_strategy]
 
     #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
@@ -259,7 +259,7 @@ def state_update(env, audit):
 
 
 def verify_continue(env):
-    active_count = len([f for f in fog_nodes if f.active])
+    active_count = len([f for f in FNS.fog_nodes if f.active])
     if active_count <= 0:
         return False# Stop, all nodes ejected
     return True

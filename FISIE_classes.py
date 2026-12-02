@@ -49,8 +49,12 @@ class IIMSC:
         elif omega_policy == "max":
             cls.omega = cls.omega_max
         elif omega_policy == "dynamic":
-            s_avg = cls.average_reliability()
-            cls.omega = cls.omega_min + (cls.omega_max - cls.omega_min)*s_avg
+            cls.dynamic_omega()
+
+    @classmethod
+    def dynamic_omega(cls):
+        s_avg = cls.average_reliability()
+        cls.omega = cls.omega_min + (cls.omega_max - cls.omega_min) * s_avg
 
     @classmethod
     def average_reliability(cls):
