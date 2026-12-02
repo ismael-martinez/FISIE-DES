@@ -18,13 +18,25 @@ class IIMSC:
     # default is 50/50
     theta_r = 0.5
     theta_d = 0.5
+    # omega policy
+    omega_policy=""
+
+    profile = ""
 
     @classmethod
-    def theta(cls, r):
-        if r < 0 or r > 1:
+    def initialize_profile(cls, profile_name, theta_r, omega_policy):
+        cls.profile = profile_name
+        cls.theta(theta_r)
+        cls.omega_policy = omega_policy
+
+
+
+    @classmethod
+    def theta(cls, theta_r):
+        if theta_r < 0 or theta_r > 1:
             raise ValueError("theta_r must be between 0 and 1")
-        cls.theta_r = r
-        cls.theta_d = 1-r
+        cls.theta_r = theta_r
+        cls.theta_d = 1-theta_r
 
 class Oracle:
     verification_costs = []
@@ -49,9 +61,6 @@ class IoTDevices:
     @staticmethod
     def verification_pass_probability(honesty_factor, verification_factor):
         Audit.audit_cycle += 1
-        # if verification_factor >= 1: # No partial verification
-        #     return 1
-        # TODO check this
         if verification_factor > honesty_factor:
             return 0
         elif verification_factor == 0 or honesty_factor == 1:
@@ -153,22 +162,4 @@ class Request:
     def get_request(self):
         return [self.size, self.cost]
 
-
-class IoTFogEnv:
-    PROFILES = {
-        "dev": {
-            "a": {"learning_rate": 0.01, "layers": 2},
-            "b": {"timeout": 5, "retries": 1},
-        },
-        "prod": {
-            "a": {"learning_rate": 0.001, "layers": 12},
-            "b": {"timeout": 30, "retries": 5},
-        },
-    }
-
-    def __init__(self, profile_name):
-        cfg = self.PROFILES[profile_name]
-        # ** unpacks the dictionary directly into keyword arguments
-        self.a = A(**cfg["a"])
-        self.b = B(**cfg["b"])
 

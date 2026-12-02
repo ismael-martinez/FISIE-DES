@@ -12,6 +12,11 @@ import csv
 from random import random
 from StrategyDistributions import Strategy
 
+
+
+
+
+
 # Arrival Rates
 oracle_AR = 1
 IoT_AR = 50
@@ -232,9 +237,9 @@ def state_update(env, audit):
     strat_profit_avg = np.nan
     if len(strat_fog_profits) > 0:
         strat_profit_avg = np.mean(strat_fog_profits)
-    strat_reliability_avg = np.nan
-    # if len(strat_fog_rel) > 0:
-    #     strat_reliability_avg = np.mean(strat_fog_rel)
+    strat_rep_avg = np.nan
+    if len(strat_fog_reps) > 0:
+        strat_rep_avg = np.mean(strat_fog_reps)
     # strat_honesty_avg = np.nan
     # if len(strat_fog_honesty) > 0:
     #     strat_honesty_avg = np.mean(strat_fog_honesty)
@@ -242,9 +247,11 @@ def state_update(env, audit):
     if len(strat_fog_collateral) > 0:
         strat_collateral_avg = np.mean(strat_fog_collateral)
 
+    # TODO costs of verification
+
     # Append to csv
 
-    new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_collateral_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
+    new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_rep_avg, strat_collateral_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
     with open(csvfile_name, 'a', newline='') as csvfile:
         writer = csv.writer(csvfile)
         writer.writerow(new_row)
@@ -282,7 +289,7 @@ for sim in range(0, 50):
     # Payment - Cost over time
     payment_state = []
     # Store states in csv file
-    fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reputation', 'avg_collateral', 'avg_profit',  'audit_type', 'audit_result']
+    fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_reputation', 'avg_collateral', 'avg_profit',  'audit_type', 'audit_result']
 
     csvfile_name = "{}/fisie_state_data_{}{}.csv".format(folder,suffix, sim)
     with open(csvfile_name, 'w', newline='') as csvfile:
@@ -292,6 +299,32 @@ for sim in range(0, 50):
         for s in range(num_strategies):
             first_row = [0, 0, FC.Strategy(s).name, fog_per, IIMSC.rep_init, IIMSC.deposit,  0]
             writer.writerow(first_row)
+
+
+class IoTFogEnv:
+    PROFILES = {
+        "strategy": {
+            "theta_r": 0.5, "omega": "mid"
+        },
+        "ablation": {
+            "rep_only": {"theta_r": 1, "omega": "mid"},
+            "col_only": {"theta_r": 0, "omega": "mid"},
+            "mixed": {"theta_r": 0.5, "omega": "mid"},
+        },
+        "oracle": {
+            "min": {"theta_r": 0.5, "omega": "min"},
+            "max": {"theta_r": 0.5, "omega": "max"},
+            "dynamic": {"theta_r": 0.5, "omega": "dynamic"},
+        }
+    }
+
+    def __init__(self, profile_name, subprofile=False):
+        cfg = self.PROFILES[profile_name]
+        # ** unpacks the dictionary directly into keyword arguments
+        if subprofile:
+            cfg = self.PROFILES[profile_name][subprofile]
+        IIMSC.initialize_profile(profile_name, **cfg)
+
 
     ######### Simpy #########
     env = simpy.Environment()
