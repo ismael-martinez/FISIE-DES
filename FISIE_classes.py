@@ -65,16 +65,16 @@ class IIMSC:
     @classmethod
     def set_omega_policy(cls, omega_policy):
         cls.omega_policy = omega_policy
-        if omega_policy == "mid":
-            cls.omega = (cls.omega_min+cls.omega_max)/2
-        elif omega_policy == "min":
-            cls.omega = cls.omega_min
-        elif omega_policy == "max":
-            cls.omega = cls.omega_max
-        elif omega_policy == "dynamic":
-            cls.dynamic_omega()
-
-        cls.oracle_AR = cls.omega*cls.IoT_AR
+        if omega_policy == "dynamic":
+            cls.dynamic_omega() # sets lambda^O = omega*lambda^I
+        else:
+            if omega_policy == "mid":
+                cls.omega = (cls.omega_min+cls.omega_max)/2
+            elif omega_policy == "min":
+                cls.omega = cls.omega_min
+            elif omega_policy == "max":
+                cls.omega = cls.omega_max
+            cls.oracle_AR = cls.omega*cls.IoT_AR
 
     @classmethod
     def dynamic_omega(cls):
@@ -88,15 +88,21 @@ class IIMSC:
         return np.mean(fog_node_rels)
 
 class Oracle:
-    verification_costs = []
-    payments = []
+    verification_costs = 0
+    payments = 0
+
+    @classmethod
+    def verification(cls, ver_cost, payment=0):
+        cls.verification_costs += ver_cost
+        if payment > 0:
+            cls.payments += 0  # todo check this
 
 # static
 class IoTDevices:
     alpha = 1
     beta = 10
-    verification_costs = []
-    payments=[]
+    verification_costs = 0
+    payments=0
     @staticmethod
     def partial_sample_length(request):
         # TODO
@@ -120,6 +126,11 @@ class IoTDevices:
                 print("Error, eta > h")
             return eta
 
+    @classmethod
+    def verification(cls, ver_cost, payment=0):
+        cls.verification_costs += ver_cost
+        if payment > 0:
+            cls.payments += 0 # todo check this
 
 
 class FogNode:

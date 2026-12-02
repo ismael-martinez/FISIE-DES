@@ -5,7 +5,7 @@ import simpy
 
 import FISIE_classes as FC
 from FISIE_classes import IoTDevices as IoT
-from FISIE_classes import IIMSC, FogNodeSet as FNS
+from FISIE_classes import Simulation, IIMSC, FogNodeSet as FNS, IoTDevices, Oracle
 import AuditSelection as AS
 import numpy as np
 import csv
@@ -61,7 +61,7 @@ def audit_cycle_oracle(env):
 
         # Verification costs
         verification_cost = req.cost
-        FC.Oracle.verification_costs.append(verification_cost)
+        FC.Oracle.verification(verification_cost)
 
         # Observation
         audit = None
@@ -100,7 +100,7 @@ def audit_cycle_iot(env):
 
         # Verification costs
         verification_cost = nu_q*req.cost
-        FC.IoTDevices.verification_costs.append(verification_cost)
+        FC.IoTDevices.verification(verification_cost)
 
         # Observation
         eta_q = FC.IoTDevices.verification_pass_probability(h_fq, nu_q)
@@ -209,29 +209,62 @@ def state_update(env, audit):
         print(f"Updating state at {env.now} for {fn_strategy.name} strategy")
 
 
-    if IIMSC.policy == "strategy":
-        strat_fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+    if Simulation.profile == "strategy":
+        fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        strat_fog_profits = [(f.profit) for f in FNS.fog_nodes
+        fog_profits = [(f.profit) for f in FNS.fog_nodes
                                          if f.strategy == fn_strategy]
 
         #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
-        strat_rel_avg, fog_count = np.nan, 0
-        if len(strat_fog_rel) > 0:
-            strat_rel_avg, fog_count = np.mean(strat_fog_rel), len(strat_fog_rel)
+        rel_avg, fog_count = np.nan, 0
+        if len(fog_rel) > 0:
+            rel_avg, fog_count = np.mean(fog_rel), len(fog_rel)
 
-        strat_profit_avg = np.nan
-        if len(strat_fog_profits) > 0:
-            strat_profit_avg = np.mean(strat_fog_profits)
+        profit_avg = np.nan
+        if len(fog_profits) > 0:
+            profit_avg = np.mean(fog_profits)
 
         # Append to csv
 
-        new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, strat_rel_avg, strat_profit_avg,  audit.oracle, audit.audit_pass]
+        new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, rel_avg, profit_avg,  audit.oracle, audit.audit_pass]
         FC.Simulation.append_to_file(new_row)
 
-    elif IIMSC.policy == ...
+    elif Simulation.profile == "ablation":
+        fog_rel = [f.reliability for f in FNS.fog_nodes if f.active]
+        # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+        # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
+        fog_profits = [(f.profit) for f in FNS.fog_nodes]
 
+        # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
+        rel_avg, fog_count = np.nan, 0
+        if len(fog_rel) > 0:
+            rel_avg, fog_count = np.mean(fog_rel), len(fog_rel)
+
+        profit_avg = np.nan
+        if len(fog_profits) > 0:
+            profit_avg = np.mean(fog_profits)
+
+        # Append to csv
+
+        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, profit_avg,
+                   audit.oracle, audit.audit_pass]
+        FC.Simulation.append_to_file(new_row)
+
+    elif Simulation.profile == "oracle":
+        verification_costs = IoTDevices.verification_costs + Oracle.verification_costs
+        false_payments = IoTDevices.payments + Oracle.payments
+
+        # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
+        active_fog = [f for f in FNS.fog_nodes if f.active]
+        fog_count = 0
+        fog_count = len(active_fog)
+
+        # Append to csv
+
+        new_row = [env.now, audit.audit_cycle, fog_count, verification_costs, false_payments,
+                   audit.oracle, audit.audit_pass]
+        FC.Simulation.append_to_file(new_row)
 
 
 def verify_continue(env):
