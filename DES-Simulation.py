@@ -9,7 +9,7 @@ from FISIE_classes import Simulation, IIMSC, FogNodeSet as FNS, IoTDevices, Orac
 import AuditSelection as AS
 import numpy as np
 import csv
-from random import random
+from random import random, seed
 from StrategyDistributions import Strategy
 
 
@@ -24,7 +24,7 @@ from StrategyDistributions import Strategy
 VERBOSE = False
 # Audit = None
 
-fog_per = 500
+fog_per = 5
 num_strategies = 4
 
 # oracle_omega_min = 0.02
@@ -128,14 +128,14 @@ def service_payment(env, audit):
     # Service Payment
     if oracle_audit:
         payment = audit.request.payment
-        fog_node.profit += payment
-        FC.Oracle.payments.append(payment)
+        fog_node.revenue += payment
+        FC.Oracle.payments += payment
         P=1
 
     elif passed_audit: # IoT case
         payment = audit.request.payment
-        fog_node.profit += payment
-        FC.IoTDevices.payments.append(payment)
+        fog_node.revenue += payment
+        FC.IoTDevices.payments += payment
         P=1
 
     if audit.fog_node.strategy == Strategy.Reactive:
@@ -213,8 +213,8 @@ def state_update(env, audit):
         fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        fog_profits = [(f.profit) for f in FNS.fog_nodes
-                                         if f.strategy == fn_strategy]
+        fog_profits = [(f.revenue) for f in FNS.fog_nodes
+                       if f.strategy == fn_strategy]
 
         #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
         rel_avg, fog_count = np.nan, 0
@@ -234,7 +234,7 @@ def state_update(env, audit):
         fog_rel = [f.reliability for f in FNS.fog_nodes if f.active]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        fog_profits = [(f.profit) for f in FNS.fog_nodes]
+        fog_profits = [(f.revenue) for f in FNS.fog_nodes]
 
         # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
         rel_avg, fog_count = np.nan, 0
@@ -277,17 +277,17 @@ def verify_continue(env):
 class IoTFogEnv:
     PROFILES = {
         "strategy": {
-            "theta_r": 0.5, "omega": "mid"
+            "theta_r": 0.5, "omega_policy": "mid"
         },
         "ablation": {
-            "rep_only": {"theta_r": 1, "omega": "mid"},
-            "col_only": {"theta_r": 0, "omega": "mid"},
-            "mixed": {"theta_r": 0.5, "omega": "mid"},
+            "rep_only": {"theta_r": 1, "omega_policy": "mid"},
+            "col_only": {"theta_r": 0, "omega_policy": "mid"},
+            "mixed": {"theta_r": 0.5, "omega_policy": "mid"},
         },
         "oracle": {
-            "min": {"theta_r": 0.5, "omega": "min"},
-            "max": {"theta_r": 0.5, "omega": "max"},
-            "dynamic": {"theta_r": 0.5, "omega": "dynamic"},
+            "min": {"theta_r": 0.5, "omega_policy": "min"},
+            "max": {"theta_r": 0.5, "omega_policy": "max"},
+            "dynamic": {"theta_r": 0.5, "omega_policy": "dynamic"},
         }
     }
 
@@ -296,7 +296,7 @@ class IoTFogEnv:
         # ** unpacks the dictionary directly into keyword arguments
         if subprofile:
             cfg = self.PROFILES[profile_name][subprofile]
-        IIMSC.initialize_profile(profile_name, **cfg)
+        Simulation.initialize_profile(profile_name, **cfg)
 
 
 
@@ -307,9 +307,9 @@ class IoTFogEnv:
 profile = "strategy"
 subprofile = None
 
-for sim in range(0, 50):
+for sim in range(0, 5):
     print(f"Simulation {sim}")
-    random.seed = seed_base + sim
+    seed(seed_base + sim)
     # Reset Audit cycle count
     FC.Audit.audit_cycle = 0
 
@@ -343,7 +343,7 @@ for sim in range(0, 50):
     if FC.Simulation.profile == "strategy":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder,suffix, sim)
         fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_result']
-        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+        FC.Simulation.initialize_file(csvfile_name, fieldnames)
 
         for s in range(num_strategies):
             first_row = [0, 0, FC.Strategy(s).name, fog_per, reliability_init, 0, np.nan, np.nan]

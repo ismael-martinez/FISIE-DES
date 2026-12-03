@@ -143,14 +143,16 @@ class FogNode:
         self.threshold = 0
         self.strategy = strat
         self.collateral = IIMSC.deposit
-        self.profit = 0 # Accumulated payments
+        self.costs = 0
+        self.revenue = 0 # Accumulated payments
         self.active = True
         self.audit_total = 0
         self.audits_passed = 0
         self.pass_rate = np.nan
         self.reliability = self.calc_reliability() # in [0,1]
 
-
+        self.alpha = -1
+        self.beta = -1
         if self.strategy == Strategy.Opportunistic:
             self.alpha, self.beta = BD.initialize_ab(strat, self.reliability)
         else:
@@ -169,34 +171,19 @@ class FogNode:
     def update_ab_opp(self):
         BD.opportunistic_ab(self.reliability)
 
-    # def update_honesty(self):
-    #     self.honesty = ...
-    #     # TODO
-    #     match self.strategy:
-    #         case Strategy.Aggressive:
-    #             self.honesty = BD.aggressive_strat()
-    #         case Strategy.Conservative:
-    #             self.honesty = BD.conservative_strat()
-    #         case Strategy.Opportunistic:
-    #             self.honesty = BD.opportunistic_strat(self.reliability)
-    #         case Strategy.Reactive:
-    #             self.honesty = BD.reactive_strat(self.reliability-self.reliability0)
-    #
-    #         case _:
-    #             print("Not a valid strategy")
-    #
-    # def update_rate(self, audit_passed):
-    #     self.audit_total += 1
-    #     self.audits_passed += (audit_passed == 1)
-    #     self.pass_rate = self.audits_passed / self.audit_total
-
-    # Return honesty_factor \in [0,1]
+    # todo
     def process_request(self, request):
-        honesty_factor = BD.beta_sample(self.alpha, self.beta)
-        self.profit -= honesty_factor*request.cost
+        self.honesty = BD.beta_sample(self.alpha, self.beta)
+        self.costs -= self.honesty * request.cost
+        return self.honesty
 
     def receive_payment(self, payment):
-        self.profit += payment
+        self.revenue += payment
+
+    def audit_results(self, audit_pass = False):
+        self.audit_total += 1
+        if audit_pass:
+            self.audits_passed += 1
 
 class FogNodeSet:
     fog_nodes = []
@@ -218,6 +205,9 @@ class Audit:
         self.audit_pass = (audit_pass == True)
         self.audit_cycle = Audit.audit_cycle
         self.request = request
+
+        # Update fog stats
+        self.fog_node.audit_results(self.audit_pass)
 
 class Request:
     req_id = 1

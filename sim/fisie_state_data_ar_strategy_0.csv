@@ -1,0 +1,5 @@
+Time,audit_cycle,strategy,fog_count,avg_reliability,avg_profit,audit_type,audit_result
+0,0,Aggressive,5,0.75,0,nan,nan
+0,0,Conservative,5,0.75,0,nan,nan
+0,0,Opportunistic,5,0.75,0,nan,nan
+0,0,Reactive,5,0.75,0,nan,nan
