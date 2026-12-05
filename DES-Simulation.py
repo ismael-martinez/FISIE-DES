@@ -57,20 +57,15 @@ def audit_cycle_oracle(env):
             print(f"Selected fog node with id {fog_node.fog_id}")
 
         # Return fog honesty
-        h_fq = fog_node.process_request(req)
+        fog_node.process_request(req)
 
         # Verification costs
-        verification_cost = req.cost
-        FC.Oracle.verification(verification_cost)
+        FC.Oracle.verify_pay(req)
 
         # Observation
-        audit = None
-        if h_fq < 1:  # fail audit
-            audit = FC.Audit(fog_node, req, oracle=True, audit_pass=False)
-            Audits.append(audit)
-        else:
-            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=True)
-            Audits.append(audit)
+        audit = FC.Audit(fog_node, req, oracle=True)
+        audit.observation()
+        Audits.append(audit)
 
         service_payment(env, audit)
 
@@ -94,24 +89,27 @@ def audit_cycle_iot(env):
         if VERBOSE:
             print(f"Selected fog node with id {fog_node.fog_id}")
         # Return fog honesty
-        h_fq = fog_node.process_request(req)
+        fog_node.process_request(req)
         # IoT partial fraction
-        nu_q = FC.IoTDevices.partial_sample_length(req) # TODO Check this
+        FC.IoTDevices.partial_sample_length(req)
 
         # Verification costs
-        verification_cost = nu_q*req.cost
-        FC.IoTDevices.verification(verification_cost)
+        FC.IoTDevices.process_request(req)
 
         # Observation
-        eta_q = FC.IoTDevices.verification_pass_probability(h_fq, nu_q)
-        audit = None
-        if random() > eta_q: # fail audit
-            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=False)
-            Audits.append(audit)
-        else:
-            audit = FC.Audit(fog_node, req, oracle=False, audit_pass=True)
-            Audits.append(audit)
+        audit = FC.Audit(fog_node, req, oracle=False)
+        audit.observation()
+        Audits.append(audit)
 
+        # #eta_q = FC.IoTDevices.verification_pass_probability(h_fq, nu_q)
+        # audit = None
+        # if random() > eta_q: # fail audit
+        #     audit = FC.Audit(fog_node, req, oracle=False, audit_pass=False)
+        #     Audits.append(audit)
+        # else:
+        #     audit = FC.Audit(fog_node, req, oracle=False, audit_pass=True)
+        #     Audits.append(audit)
+        #
         #audit_observation(env, audit)
         service_payment(env, audit)
 

@@ -92,10 +92,9 @@ class Oracle:
     payments = 0
 
     @classmethod
-    def verification(cls, ver_cost, payment=0):
-        cls.verification_costs += ver_cost
-        if payment > 0:
-            cls.payments += 0  # todo check this
+    def verify_pay(cls, request):
+        cls.verification_costs += request.cost
+        cls.payments += request.payment
 
 # static
 class IoTDevices:
@@ -103,34 +102,26 @@ class IoTDevices:
     beta = 10
     verification_costs = 0
     payments=0
-    @staticmethod
-    def partial_sample_length(request):
-        # TODO
-        if random() < 0.2: return 0
-        return BetaDist.rvs(1, 10)
+
+    verification_fraction = 0
+
+    @classmethod
+    def partial_sample_length(cls,request):
+        if random() < 0.2:
+            cls.verification_fraction =  0
+        cls.verification_fraction = BetaDist.rvs(1, 10)
+        return
+
+    @classmethod
+    def process_request(cls,request):
+        cls.verification_costs += request.cost * cls.verification_fraction
+        return
+
+    # todo payment released?
 
     @staticmethod
     def rep_threshold(self):
         return 10*BetaDist.rvs(2,5)
-
-    @staticmethod
-    def verification_pass_probability(honesty_factor, verification_factor):
-        Audit.audit_cycle += 1
-        if verification_factor > honesty_factor:
-            return 0
-        elif verification_factor == 0 or honesty_factor == 1:
-            return 1
-        else: # 0 < ell <= h < 1
-            eta = (honesty_factor-verification_factor)/(1-verification_factor)
-            if eta > honesty_factor:
-                print("Error, eta > h")
-            return eta
-
-    @classmethod
-    def verification(cls, ver_cost, payment=0):
-        cls.verification_costs += ver_cost
-        if payment > 0:
-            cls.payments += 0 # todo check this
 
 
 class FogNode:
@@ -171,11 +162,10 @@ class FogNode:
     def update_ab_opp(self):
         BD.opportunistic_ab(self.reliability)
 
-    # todo
     def process_request(self, request):
         self.honesty = BD.beta_sample(self.alpha, self.beta)
         self.costs -= self.honesty * request.cost
-        return self.honesty
+        return
 
     def receive_payment(self, payment):
         self.revenue += payment
@@ -199,15 +189,45 @@ class FogNodeSet:
 
 class Audit:
     audit_cycle = 1
-    def __init__(self, fog_node, request, oracle=True, audit_pass = True):
+    pass_cycle = 1
+    def __init__(self, fog_node, request, oracle=True):
+        if IoTDevices.verification_fraction > 0:
+            self.audit_cycle = Audit.audit_cycle
+            Audit.audit_cycle += 1
+        else:
+            self.audit_cycle = -1*Audit.pass_cycle
+            Audit.pass_cycle += 1
+
         self.fog_node = fog_node
         self.oracle = (oracle == True)
-        self.audit_pass = (audit_pass == True)
-        self.audit_cycle = Audit.audit_cycle
         self.request = request
+        self.audit_pass = None
+
+    def observation(self):
+        honesty_factor = self.fog_node.honesty
+        if self.oracle:
+            if honesty_factor < 1:
+                self.audit_pass = False
+            else:
+                self.audit_pass = True
+        else: #IoT
+            verification_factor = IoTDevices.verification_fraction
+            if verification_factor > honesty_factor:
+                self.audit_pass = False
+            elif verification_factor == 0 or honesty_factor == 1:
+                self.audit_pass = True
+            else:  # 0 < ell <= h < 1
+                eta = (honesty_factor - verification_factor) / (1 - verification_factor)
+                if eta > honesty_factor:
+                    print("Error, eta > h")
+
+                if random() < eta:
+                    self.audit_pass = True
 
         # Update fog stats
         self.fog_node.audit_results(self.audit_pass)
+
+
 
 class Request:
     req_id = 1
