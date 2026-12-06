@@ -26,7 +26,7 @@ simulation = None
 FNS = None # fog node set
 
 fog_per = 5
-num_strategies = 4
+num_strategies = len(Strategy)
 
 # oracle_omega_min = 0.02
 # oracle_omega_max = 0.1
@@ -74,6 +74,7 @@ def audit_cycle_oracle(env):
 
         state_update(env, audit)
 
+        return
 
 def audit_cycle_iot(env):
     while True:
@@ -117,6 +118,8 @@ def audit_cycle_iot(env):
         reliability_update(env, audit)
 
         state_update(env, audit)
+
+        return
 
 
 def service_payment(env, audit):
@@ -268,7 +271,7 @@ def state_update(env, audit):
 
 
 def verify_continue(env):
-    active_count = len([f for f in FNS.fog_nodes if f.active])
+    active_count = len([f for f in FNS.fog_nodes if (f.active and f.strategy != Strategy.Honest)])
     if active_count <= 0:
         return False# Stop, all nodes ejected
     return True
@@ -349,7 +352,7 @@ for sim_n in range(0, 5):
     reliability_init = FNS.fog_nodes[0].reliability
     if simulation.profile == "strategy":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-        fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_passed']
+        fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'oracle_audit', 'audit_passed']
         simulation.initialize_file(csvfile_name, fieldnames)
 
         for s in range(num_strategies):
@@ -358,7 +361,7 @@ for sim_n in range(0, 5):
 
     elif simulation.profile == "ablation":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'audit_type',
+        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'oracle_audit',
                       'audit_passed']
         simulation.initialize_profile(csvfile_name, fieldnames)
 
@@ -367,7 +370,7 @@ for sim_n in range(0, 5):
 
     elif simulation.profile == "oracle":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'verification_cost', 'false_payments', 'audit_type',
+        fieldnames = ['Time', 'audit_cycle', 'fog_count', 'verification_cost', 'false_payments', 'oracle_audit',
                       'audit_passed']
         simulation.initialize_profile(csvfile_name, fieldnames)
 

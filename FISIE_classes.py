@@ -147,6 +147,9 @@ class FogNode:
         self.beta = -1
         if self.strategy == Strategy.Opportunistic:
             self.alpha, self.beta = BD.initialize_ab(strat, self.reliability)
+        elif self.strategy == Strategy.Honest:
+            self.alpha, self.beta = None, None # ensures we get an error if we try to call Beta
+            self.honesty = 1 # fixed
         else:
             self.alpha, self.beta = BD.initialize_ab(strat)
 
@@ -164,7 +167,8 @@ class FogNode:
         BD.opportunistic_ab(self.reliability)
 
     def process_request(self, request):
-        self.honesty = BD.beta_sample(self.alpha, self.beta)
+        if self.strategy != Strategy.Honest:
+            self.honesty = BD.beta_sample(self.alpha, self.beta)
         self.costs -= self.honesty * request.cost
         return
 

@@ -17,6 +17,7 @@ class Strategy(Enum):
     Conservative = 1
     Opportunistic = 2
     Reactive = 3
+    Honest = 4
 
 def initialize_ab(strategy, reliability=0):
     match strategy:
