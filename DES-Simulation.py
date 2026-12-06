@@ -349,7 +349,7 @@ for sim_n in range(0, 5):
     reliability_init = FNS.fog_nodes[0].reliability
     if simulation.profile == "strategy":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-        fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_result']
+        fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_passed']
         simulation.initialize_file(csvfile_name, fieldnames)
 
         for s in range(num_strategies):
@@ -359,7 +359,7 @@ for sim_n in range(0, 5):
     elif simulation.profile == "ablation":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
         fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'audit_type',
-                      'audit_result']
+                      'audit_passed']
         simulation.initialize_profile(csvfile_name, fieldnames)
 
         first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, np.nan, np.nan]
@@ -368,7 +368,7 @@ for sim_n in range(0, 5):
     elif simulation.profile == "oracle":
         csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
         fieldnames = ['Time', 'audit_cycle', 'fog_count', 'verification_cost', 'false_payments', 'audit_type',
-                      'audit_result']
+                      'audit_passed']
         simulation.initialize_profile(csvfile_name, fieldnames)
 
         first_row = [0, 0, (fog_per * num_strategies), 0, 0, np.nan, np.nan]

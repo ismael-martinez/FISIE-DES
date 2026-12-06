@@ -139,7 +139,9 @@ class FogNode:
         self.audit_total = 0
         self.audits_passed = 0
         self.pass_rate = np.nan
-        self.reliability = self.calc_reliability() # in [0,1]
+
+        self.reliability = None
+        self.calc_reliability() # in [0,1]
 
         self.alpha = -1
         self.beta = -1
@@ -154,7 +156,7 @@ class FogNode:
     def calc_reliability(self):
         rep_standardized = (self.reputation - IIMSC.rep_min)/(IIMSC.rep_max - IIMSC.rep_min)
         col_standardized = (self.collateral-IIMSC.collateral_dec)/(IIMSC.deposit-IIMSC.collateral_dec)
-        return IIMSC.theta_r*rep_standardized + IIMSC.theta_d*col_standardized
+        self.reliability = IIMSC.theta_r*rep_standardized + IIMSC.theta_d*col_standardized
 
     def update_ab_reactive(self, P):
         BD.reactive_ab(self.alpha, self.beta, P)
