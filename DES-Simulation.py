@@ -4,12 +4,12 @@ seed_base = 150
 import simpy
 
 import FISIE_classes as FC
-from FISIE_classes import IoTDevices as IoT
-from FISIE_classes import Simulation, IIMSC, FogNodeSet as FNS, IoTDevices, Oracle
+from FISIE_classes import Simulation, IIMSC as SC, FogNodeSet, IoTDevices as IoT, Oracle, Request, Audit
 import AuditSelection as AS
 import numpy as np
 import csv
-from random import random, seed
+from random import seed
+import random
 from StrategyDistributions import Strategy
 
 
@@ -22,7 +22,8 @@ from StrategyDistributions import Strategy
 # IoT_AR = 50
 # oracle_iot_fraction =  oracle_AR/IoT_AR
 VERBOSE = False
-# Audit = None
+simulation = None
+FNS = None # fog node set
 
 fog_per = 5
 num_strategies = 4
@@ -42,14 +43,14 @@ Audits = []
 def audit_cycle_oracle(env):
     while True:
         # Oracle Arrival
-        interarrival = np.random.exponential(1./IIMSC.oracle_AR)
+        interarrival = np.random.exponential(1./SC.oracle_AR)
         yield env.timeout(interarrival)
         if not verify_continue(env):
             break # End
         if VERBOSE:
             print(f"Beginning full audit from oracle at {env.now}")
         # Generate a random Request
-        req = FC.Request()
+        req = Request()
 
         # Fog node selection
         fog_node = AS.audit_selection(FNS.fog_nodes)
@@ -63,7 +64,7 @@ def audit_cycle_oracle(env):
         FC.Oracle.verify_pay(req)
 
         # Observation
-        audit = FC.Audit(fog_node, req, oracle=True)
+        audit = Audit(fog_node, req, oracle=True)
         audit.observation()
         Audits.append(audit)
 
@@ -76,14 +77,14 @@ def audit_cycle_oracle(env):
 
 def audit_cycle_iot(env):
     while True:
-        interarrival = np.random.exponential(1./IIMSC.IoT_AR)
+        interarrival = np.random.exponential(1./SC.IoT_AR)
         yield env.timeout(interarrival)
         if not verify_continue(env):
             break # End
         if VERBOSE:
             print(f"Beginning partial verification from IoT at {env.now}")
         # Generate a random Request
-        req = FC.Request()
+        req = Request()
         # Select fog node
         fog_node = AS.audit_selection(FNS.fog_nodes, oracle=False) # IoT
         if VERBOSE:
@@ -91,13 +92,13 @@ def audit_cycle_iot(env):
         # Return fog honesty
         fog_node.process_request(req)
         # IoT partial fraction
-        FC.IoTDevices.partial_sample_length(req)
+        IoT.partial_sample_length(req)
 
         # Verification costs
-        FC.IoTDevices.process_request(req)
+        IoT.process_request(req)
 
         # Observation
-        audit = FC.Audit(fog_node, req, oracle=False)
+        audit = Audit(fog_node, req, oracle=False)
         audit.observation()
         Audits.append(audit)
 
@@ -127,17 +128,17 @@ def service_payment(env, audit):
     if oracle_audit:
         payment = audit.request.payment
         fog_node.revenue += payment
-        FC.Oracle.payments += payment
+        Oracle.payments += payment
         P=1
 
     elif passed_audit: # IoT case
         payment = audit.request.payment
         fog_node.revenue += payment
-        FC.IoTDevices.payments += payment
+        IoT.payments += payment
         P=1
 
-    if audit.fog_node.strategy == Strategy.Reactive:
-        audit.fog_node.update_ab_reactive(P)
+    if fog_node.strategy == Strategy.Reactive:
+        fog_node.update_ab_reactive(P)
 
 
 def reliability_update(env, audit):
@@ -145,22 +146,23 @@ def reliability_update(env, audit):
     passed_audit = audit.audit_pass
 
     if passed_audit:
-        if IIMSC.theta_r > 0:
-            fog_node.reputation = min([fog_node.reputation + IIMSC.rep_inc, IIMSC.rep_max])
+        if SC.theta_r > 0:
+            fog_node.reputation = min([fog_node.reputation + SC.rep_inc, SC.rep_max])
             fog_node.calc_reliability()
         if VERBOSE:
             print(f"Fog node {fog_node.fog_id} reputation increased to {fog_node.reputation} at {env.now}")
     else:
-        if not audit.oracle:
-            if IIMSC.theta_r > 0:
-                fog_node.reputation -= IIMSC.rep_dec
-                fog_node.calc_reliability()
-        if audit.oracle: # oracle audit
-            if IIMSC.theta_r > 0:
-                fog_node.reputation -= IIMSC.rep_dec
-            if IIMSC.theta_d > 0:
-                fog_node.collateral -= IIMSC.collateral_dec
-        if fog_node.collateral <= 0 or fog_node.reputation < IIMSC.rep_min:
+        if not audit.oracle: #IoT
+            if SC.theta_r > 0:
+                fog_node.reputation -= SC.rep_dec
+                #fog_node.calc_reliability()
+        elif audit.oracle: # oracle audit
+            if SC.theta_r > 0:
+                fog_node.reputation -= SC.rep_dec
+            if SC.theta_d > 0:
+                fog_node.collateral -= SC.collateral_dec
+            #fog_node.calc_reliability()
+        if fog_node.collateral <= 0 or fog_node.reputation < SC.rep_min:
             if VERBOSE:
                 print(f"Fog node {fog_node.fog_id} is ejected from the system at {env.now}")
             fog_node.active = False
@@ -173,8 +175,8 @@ def reliability_update(env, audit):
     # Update adaptive profiles
     if audit.fog_node.strategy == Strategy.Opportunistic:
         audit.fog_node.update_ab_opp()
-    if IIMSC.omega_policy == "dynamic":
-        IIMSC.dynamic_omega()
+    if SC.omega_policy == "dynamic":
+        SC.dynamic_omega()
 
 
 # def audit_observation(env, audit):
@@ -207,7 +209,7 @@ def state_update(env, audit):
         print(f"Updating state at {env.now} for {fn_strategy.name} strategy")
 
 
-    if Simulation.profile == "strategy":
+    if simulation.profile == "strategy":
         fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
@@ -226,9 +228,9 @@ def state_update(env, audit):
         # Append to csv
 
         new_row = [env.now, audit.audit_cycle, fn_strategy.name, fog_count, rel_avg, profit_avg,  audit.oracle, audit.audit_pass]
-        FC.Simulation.append_to_file(new_row)
+        simulation.append_to_file(new_row)
 
-    elif Simulation.profile == "ablation":
+    elif simulation.profile == "ablation":
         fog_rel = [f.reliability for f in FNS.fog_nodes if f.active]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
@@ -247,11 +249,11 @@ def state_update(env, audit):
 
         new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, profit_avg,
                    audit.oracle, audit.audit_pass]
-        FC.Simulation.append_to_file(new_row)
+        simulation.append_to_file(new_row)
 
-    elif Simulation.profile == "oracle":
-        verification_costs = IoTDevices.verification_costs + Oracle.verification_costs
-        false_payments = IoTDevices.payments + Oracle.payments
+    elif simulation.profile == "oracle":
+        verification_costs = IoT.verification_costs + Oracle.verification_costs
+        false_payments = IoT.payments + Oracle.payments
 
         # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
         active_fog = [f for f in FNS.fog_nodes if f.active]
@@ -262,7 +264,7 @@ def state_update(env, audit):
 
         new_row = [env.now, audit.audit_cycle, fog_count, verification_costs, false_payments,
                    audit.oracle, audit.audit_pass]
-        FC.Simulation.append_to_file(new_row)
+        simulation.append_to_file(new_row)
 
 
 def verify_continue(env):
@@ -294,7 +296,11 @@ class IoTFogEnv:
         # ** unpacks the dictionary directly into keyword arguments
         if subprofile:
             cfg = self.PROFILES[profile_name][subprofile]
-        Simulation.initialize_profile(profile_name, **cfg)
+        simulation.initialize_profile(profile_name, **cfg)
+
+
+
+
 
 
 
@@ -305,11 +311,15 @@ class IoTFogEnv:
 profile = "strategy"
 subprofile = None
 
-for sim in range(0, 5):
-    print(f"Simulation {sim}")
-    seed(seed_base + sim)
+for sim_n in range(0, 5):
+    print(f"Simulation {sim_n}")
+    seed(seed_base + sim_n) #random seed
+    np.random.seed(seed_base + sim_n)
+    simulation = Simulation()
+    FNS = FogNodeSet(fog_per, num_strategies)
     # Reset Audit cycle count
-    FC.Audit.audit_cycle = 0
+    Audit.reset_ids()
+    Audits = []
 
     ####### Setup #######
 
@@ -319,7 +329,6 @@ for sim in range(0, 5):
     #     for f in range(fog_per):
     #         idx = f + s*fog_per
     #         fog_nodes[idx] = FC.FogNode(FC.Strategy(s))
-    FC.FogNodeSet.initialize_list(fog_per, num_strategies)
 
     ###### State variables ######
 
@@ -338,32 +347,32 @@ for sim in range(0, 5):
     simProfile = IoTFogEnv("strategy")
 
     reliability_init = FNS.fog_nodes[0].reliability
-    if FC.Simulation.profile == "strategy":
-        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder,suffix, sim)
+    if simulation.profile == "strategy":
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
         fieldnames = ['Time', 'audit_cycle', 'strategy', 'fog_count', 'avg_reliability', 'avg_profit',  'audit_type', 'audit_result']
-        FC.Simulation.initialize_file(csvfile_name, fieldnames)
+        simulation.initialize_file(csvfile_name, fieldnames)
 
         for s in range(num_strategies):
             first_row = [0, 0, FC.Strategy(s).name, fog_per, reliability_init, 0, np.nan, np.nan]
-            FC.Simulation.append_to_file(first_row)
+            simulation.append_to_file(first_row)
 
-    elif FC.Simulation.profile == "ablation":
-        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim)
+    elif simulation.profile == "ablation":
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
         fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'audit_type',
                       'audit_result']
-        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+        simulation.initialize_profile(csvfile_name, fieldnames)
 
         first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, np.nan, np.nan]
-        FC.Simulation.append_to_file(first_row)
+        simulation.append_to_file(first_row)
 
-    elif FC.Simulation.profile == "oracle":
-        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim)
+    elif simulation.profile == "oracle":
+        csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
         fieldnames = ['Time', 'audit_cycle', 'fog_count', 'verification_cost', 'false_payments', 'audit_type',
                       'audit_result']
-        FC.Simulation.initialize_profile(csvfile_name, fieldnames)
+        simulation.initialize_profile(csvfile_name, fieldnames)
 
         first_row = [0, 0, (fog_per * num_strategies), 0, 0, np.nan, np.nan]
-        FC.Simulation.append_to_file(first_row)
+        simulation.append_to_file(first_row)
 
 
     ######### Simpy #########

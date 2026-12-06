@@ -8,28 +8,27 @@ import csv
 
 # static
 class Simulation:
-    profile = ""
-    filename = ""
-    fileheaders = None
 
-    @classmethod
-    def initialize_profile(cls, profile_name, theta_r, omega_policy):
-        cls.profile = profile_name
+    def __init__(self):
+        self.profile = None
+        self.filename = None
+        self.fileheaders = None
+
+    def initialize_profile(self, profile_name, theta_r, omega_policy):
+        self.profile = profile_name
         IIMSC.theta(theta_r)
         IIMSC.set_omega_policy(omega_policy)
 
-    @classmethod
-    def initialize_file(cls, filename, fileheaders):
-        cls.filename = filename
-        cls.fileheaders = fileheaders
+    def initialize_file(self, filename, fileheaders):
+        self.filename = filename
+        self.fileheaders = fileheaders
 
-        with open(cls.filename, 'w', newline='') as csvfile:
-            writer = csv.DictWriter(csvfile, fieldnames=cls.fileheaders)
+        with open(self.filename, 'w', newline='') as csvfile:
+            writer = csv.DictWriter(csvfile, fieldnames=self.fileheaders)
             writer.writeheader()
 
-    @classmethod
-    def append_to_file(cls, row):
-        with open(cls.filename, 'a', newline='') as csvfile:
+    def append_to_file(self, row):
+        with open(self.filename, 'a', newline='') as csvfile:
             writer = csv.writer(csvfile)
             writer.writerow(row)
 
@@ -95,7 +94,7 @@ class Oracle:
     def verify_pay(cls, request):
         cls.verification_costs += request.cost
         cls.payments += request.payment
-
+        return
 # static
 class IoTDevices:
     alpha = 1
@@ -176,27 +175,31 @@ class FogNode:
             self.audits_passed += 1
 
 class FogNodeSet:
-    fog_nodes = []
-    @classmethod
-    def initialize_list(cls, fog_per, num_strategies):
+
+    def __init__(self, fog_per, num_strategies):
         # f fog nodes per strategy (5)
-        cls.fog_nodes = [None] * (fog_per * num_strategies)
+        self.fog_nodes = [None] * (fog_per * num_strategies)
         for s in range(num_strategies):
             for f in range(fog_per):
                 idx = f + s * fog_per
-                cls.fog_nodes[idx] = FogNode(Strategy(s))
+                self.fog_nodes[idx] = FogNode(Strategy(s))
 
 
 class Audit:
-    audit_cycle = 1
-    pass_cycle = 1
+    audit_id = 1
+    pass_id = 1
+    @staticmethod
+    def reset_ids():
+        Audit.audit_id = 1
+        Audit.pass_id = 1
+
     def __init__(self, fog_node, request, oracle=True):
-        if IoTDevices.verification_fraction > 0:
-            self.audit_cycle = Audit.audit_cycle
-            Audit.audit_cycle += 1
+        if (not oracle and IoTDevices.verification_fraction > 0) or oracle:
+            self.audit_cycle = Audit.audit_id
+            Audit.audit_id += 1
         else:
-            self.audit_cycle = -1*Audit.pass_cycle
-            Audit.pass_cycle += 1
+            self.audit_cycle = -1*Audit.pass_id
+            Audit.pass_id += 1
 
         self.fog_node = fog_node
         self.oracle = (oracle == True)

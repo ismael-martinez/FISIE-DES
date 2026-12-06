@@ -3,3 +3,4 @@ Time,audit_cycle,strategy,fog_count,avg_reliability,avg_profit,audit_type,audit_
 0,0,Conservative,5,0.75,0,nan,nan
 0,0,Opportunistic,5,0.75,0,nan,nan
 0,0,Reactive,5,0.75,0,nan,nan
+0.005967356344789987,1,Reactive,5,0.75,0.32001039961994426,False,True
