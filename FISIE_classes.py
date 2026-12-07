@@ -46,13 +46,15 @@ class IIMSC:
     theta_d = 0.5
     # omega policy
     omega_policy="" # "mid", "min", "max", "dynamic"
-    omega_min = 1
-    omega_max = 5
+    omega_min = 0.02
+    omega_max = 0.1
     omega = omega_min
 
     # Arrival rates
     IoT_AR = 50
     oracle_AR = omega*IoT_AR # placeholder
+
+    FNS = None
 
     @classmethod
     def theta(cls, theta_r):
@@ -78,17 +80,22 @@ class IIMSC:
     @classmethod
     def dynamic_omega(cls):
         s_avg = cls.average_reliability()
-        cls.omega = cls.omega_min + (cls.omega_max - cls.omega_min) * s_avg
+        cls.omega = cls.omega_max - (cls.omega_max - cls.omega_min) * s_avg
         cls.oracle_AR = cls.omega * cls.IoT_AR
 
     @classmethod
     def average_reliability(cls):
-        fog_node_rels = [f.reliability for f in FogNodeSet.fog_nodes if f.active]
+        fog_node_rels = [f.reliability for f in cls.FNS.fog_nodes if f.active]
         return np.mean(fog_node_rels)
 
 class Oracle:
     verification_costs = 0
     payments = 0
+
+    @classmethod
+    def reset(cls):
+        cls.verification_costs = 0
+        cls.payments = 0
 
     @classmethod
     def verify_pay(cls, request):
@@ -101,14 +108,25 @@ class IoTDevices:
     beta = 10
     verification_costs = 0
     payments=0
+    false_payments = 0
 
-    verification_fraction = 0
+    verification_size = 0
+    verification_fraction = None
+
+    @classmethod
+    def reset(cls):
+        cls.verification_costs = 0
+        cls.payments = 0
+        cls.false_payments = 0
+        cls.verification_size = 0
+        cls.verification_fraction = None
 
     @classmethod
     def partial_sample_length(cls,request):
-        if random() < 0.2:
-            cls.verification_fraction =  0
-        cls.verification_fraction = BetaDist.rvs(1, 10)
+        if random() < 0.1:
+            cls.verification_size =  0
+        cls.verification_size = np_rand.gamma(1, 0.05)
+        cls.verification_fraction = cls.verification_size/request.size
         return
 
     @classmethod
@@ -200,7 +218,7 @@ class Audit:
         Audit.pass_id = 1
 
     def __init__(self, fog_node, request, oracle=True):
-        if (not oracle and IoTDevices.verification_fraction > 0) or oracle:
+        if (not oracle and IoTDevices.verification_size > 0) or oracle:
             self.audit_cycle = Audit.audit_id
             Audit.audit_id += 1
         else:
@@ -220,7 +238,7 @@ class Audit:
             else:
                 self.audit_pass = True
         else: #IoT
-            verification_factor = IoTDevices.verification_fraction
+            verification_factor = IoTDevices.verification_size
             if verification_factor > honesty_factor:
                 self.audit_pass = False
             elif verification_factor == 0 or honesty_factor == 1:
@@ -232,6 +250,8 @@ class Audit:
 
                 if random() < eta:
                     self.audit_pass = True
+                else:
+                    self.audit_pass = False
 
         # Update fog stats
         self.fog_node.audit_results(self.audit_pass)
@@ -243,12 +263,11 @@ class Request:
     def __init__(self):
         k1=5
         k2=0.2
-        self.overhead = np_rand.gamma(10, 0.005) # The overhead
-        self.size = k1*np_rand.gamma(2, 0.5) #\alpha = 3, \beta=5
-        self.cost = self.overhead + k2* self.size
+        self.size = k1*np_rand.gamma(2, 0.5) #\alpha = 2, \beta=0.5
+        self.cost = k2* self.size
         # Gives expected cost of 1.05
 
-        self.payment = self.cost * (1 + BetaDist.rvs(2, 10))
+        self.payment = self.cost * (1 + BetaDist.rvs(2, 20))
 
     def get_request(self):
         return [self.size, self.cost]

@@ -1,8 +1,0 @@
-Time,audit_cycle,strategy,fog_count,avg_reliability,avg_profit,oracle_audit,audit_passed
-0,0,Aggressive,5,0.75,0,nan,nan
-0,0,Conservative,5,0.75,0,nan,nan
-0,0,Opportunistic,5,0.75,0,nan,nan
-0,0,Reactive,5,0.75,0,nan,nan
-0,0,Honest,5,0.75,0,nan,nan
-0.0010654435259054682,1,Honest,5,0.7625,0.21193284180516914,True,True
-0.015065775476730997,2,Aggressive,5,0.725,0.0,False,
