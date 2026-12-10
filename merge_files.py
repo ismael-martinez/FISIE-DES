@@ -18,7 +18,7 @@ SURVIVAL_DIR.mkdir(exist_ok=True)
 # ============================================================
 
 NUM_SIMULATIONS = 50
-STEP = 0.5
+STEP = 0.25
 TIME_COL = "Time"
 
 
@@ -61,7 +61,11 @@ class FisieDataFrames:
         self.indices = []
 
         for filename in filenames:
-            df = pd.read_csv(filename)
+            df = pd.read_csv(filename, low_memory=False,
+    dtype={
+        "oracle_audit": "string",
+        "audit_passed": "string",
+    })
 
             required = [time_col] + columns
             missing = set(required) - set(df.columns)
@@ -158,7 +162,11 @@ def merge_strategy(strategy):
     dataframes = []
 
     for filename in filenames:
-        df = pd.read_csv(filename)
+        df = pd.read_csv(filename, low_memory=False,
+    dtype={
+        "oracle_audit": "string",
+        "audit_passed": "string",
+    })
 
         required = [
             "strategy",
@@ -234,7 +242,7 @@ def merge_profile(profile, subprofile):
 
     filenames = [
         SIM_DIR
-        / f"fisie_state_data_{profile}_{subprofile}{i}.csv"
+        / f"fisie_state_data_{profile}_{subprofile}_{i}.csv"
         for i in range(NUM_SIMULATIONS)
     ]
 
@@ -245,6 +253,7 @@ def merge_profile(profile, subprofile):
         columns=columns
     )
 
+    print(f"Starting to merge {profile}, {subprofile}")
     merged = merger.get_merged_data()
 
     output_name = (
