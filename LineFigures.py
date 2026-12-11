@@ -1,101 +1,254 @@
-####### Create figures from CSV Data #######
-import matplotlib.pyplot as plt
+
+import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 
-ratio = '0-025'
-survival_file = f"fisie_survival_points_{ratio}.csv"
-s_df = pd.read_csv(survival_file)
-
-# Plot Parameters
-strats = ['Conservative', 'Aggressive', 'Balanced', 'Progressive', 'Opportunistic']
-# Dark Blue, Reddish-Orange, Green, Sky Blue, Pinkish-Purple
-colours = ['#0072B2', '#F54A00', '#E69F00', '#009E73', '#AA00AA']
-markers = ['p', 'H', '*', '^', 'v']
-dashes = ['-', '--', ':', '-.', (0,(4,1,1,1,1,1))]
-plt_figsize = (9,6.5)
-
-csvfile_name = f"fisie_merged_ar_{ratio}_avg_reputation.csv"
-df = pd.read_csv(csvfile_name)
-
-plt.figure(figsize=plt_figsize)
-for i, s in enumerate(strats):
-    df_strat = df[df['strategy']==s]
-    avg_rep = df_strat['avg_reputation']
-    time = df_strat['Time']
-    s_df_rep = s_df[s_df['strategy'] == s]
-    markers_on = s_df_rep['rep_idx'].to_list()
-    markers_on.append(len(df_strat)-1)
-
-    plt.plot(time, avg_rep, color=colours[i], label=s, linestyle=dashes[i], markevery=markers_on, marker=markers[i])
-
-    # s_df_rep = s_df[s_df['strategy'] == s]
-    # plt.scatter(s_df_rep['Time'], s_df_rep['reputation'], color=colours[i], marker='.')
-plt.xlabel(r"Time $t$", fontsize=12)
-plt.ylabel(r"Avg. Reputation $r_f(t)$", fontsize=12)
-plt.legend(title="Legend — Strategies", title_fontproperties={'weight': 'bold', 'size': 'small'}, loc=0, markerfirst=True, handlelength=3)
-plt.title("Reputation over Time by Strategy", fontsize=14)
-plt.tight_layout()
-plt.show()
-
-csvfile_name = f"fisie_merged_ar_{ratio}_avg_profit.csv"
-df = pd.read_csv(csvfile_name)
-
-plt.figure(figsize=plt_figsize)
-for i, s in enumerate(strats):
-    df_strat = df[df['strategy']==s]
-    avg_profit = df_strat['avg_profit']
-    time = df_strat['Time']
-    s_df_pr = s_df[s_df['strategy'] == s]
-    markers_on = s_df_pr['pr_idx'].to_list()
-    markers_on.append(len(df_strat)-1)
-
-    plt.plot(time, avg_profit, color=colours[i], label=s, linestyle=dashes[i], markevery=markers_on, marker=markers[i])
-
-    # s_df_pr = s_df[s_df['strategy'] == s]
-    # plt.scatter(s_df_pr['Time'], s_df_pr['profit'], color=colours[i], markevery=markers_on, marker=markers[i])
-plt.xlabel(r"Time $t$", fontsize=12)
-plt.ylabel(r"Avg. Net Profit $\psi_f(t)$", fontsize=12)
-plt.legend(title="Legend — Strategies", title_fontproperties={'weight': 'bold', 'size': 'small'}, loc=3, markerfirst=True, handlelength=3.0)
-plt.title("Net Profit over Time by Strategy", fontsize=14)
-plt.tight_layout()
-#plt.yscale('log')
-plt.show()
+from pathlib import Path
 
 
-# csvfile_name = f"fisie_merged_ar_{ratio}_avg_reliability.csv"
-# df = pd.read_csv(csvfile_name)
-#
-# plt.figure(figsize=plt_figsize)
-# for i, s in enumerate(strats):
-#     df_strat = df[df['strategy']==s]
-#     avg_reliability = df_strat['avg_reliability']
-#     time = df_strat['Time']
-#     s_df_rel = s_df[s_df['strategy'] == s]
-#     markers_on = s_df_rel['rel_idx'].to_list()
-#
-#     plt.plot(time, avg_reliability, color=colours[i], label=s, linestyle=dashes[i], markevery=markers_on, marker=markers[i])
-#
-#     #plt.scatter(s_df_rel['Time'], s_df_rel['reliability'], color=colours[i], markevery=markers_on, marker=markers[i])
-# plt.xlabel(r"Audit Cycle $t$")
-# plt.ylabel(r"Avg. Reliability $\zeta(t)$")
-# plt.legend(title="Legend — Strategies", title_fontproperties={'weight': 'bold', 'size': 'small'})
-# plt.title("Reliability over Time by Strategy")
-# plt.tight_layout()
-# #plt.yscale('log')
-# plt.show()
+# ============================================================
+# Directories and configuration
+# ============================================================
 
-# csvfile_name = f"fisie_merged_ar_{ratio}_fog_count.csv"
-# df = pd.read_csv(csvfile_name)
-#
-# plt.figure(figsize=plt_figsize)
-# for i, s in enumerate(strats):
-#     df_strat = df[df['strategy']==s]
-#     fog_count = df_strat['fog_count']
-#     time = df_strat['Time']
-#     plt.plot(time, fog_count, color=colours[i], label=s,linestyle=dashes[i])
-# plt.xlabel(r"Audit Cycle $t$")
-# plt.ylabel(r"No. of Active Fog Nodes $|F^A_t|$")
-# plt.legend(title="Legend — Strategies", title_fontproperties={'weight': 'bold', 'size': 'small'}, loc=3)
-# plt.title("Active Fog Nodes over Time by Strategy")
-# plt.tight_layout()
-# plt.show()
+BASE_DIR = Path(__file__).resolve().parent
+MERGED_DIR = BASE_DIR / "merged"
+SURVIVAL_DIR = BASE_DIR / "survival"
+
+STRATEGIES = [
+    "Conservative",
+    "Aggressive",
+    "Opportunistic",
+    "Reactive",
+    "Honest",
+]
+
+SUBPROFILES = {
+    "ablation": ["reponly", "colonly", "mixed"],
+    "oracle": ["min", "max", "dynamic"],
+}
+
+# Metrics to plot. Edit these lists as needed.
+PLOT_COLUMNS = {
+    "strategy": ["avg_reliability", "avg_profit"],
+    "ablation": ["avg_reliability", "false_payment_rate"],
+    "oracle": ["false_payment_rate", "verification_cost"],
+}
+
+# Original plotting styles.
+COLOURS = [
+    "#0072B2", "#F54A00", "#E69F00",
+    "#009E73", "#AA00AA"
+]
+MARKERS = ["p", "H", "*", "^", "v"]
+DASHES = [
+    "-",
+    "--",
+    ":",
+    "-.",
+    (0, (4, 1, 1, 1, 1, 1)),
+]
+
+FIGSIZE = (9, 6.5)
+
+# Labels and titles for each metric.
+METRIC_LABELS = {
+    "avg_reliability": r"Avg. Reliability $s_f(t)$",
+    "avg_profit": r"Avg. Net Profit $\psi_f(t)$",
+    "false_payment_rate": "False Payment Rate",
+    "verification_cost": "Verification Cost",
+}
+
+METRIC_TITLES = {
+    "avg_reliability": "Reliability over Time",
+    "avg_profit": "Net Profit over Time",
+    "false_payment_rate": "False Payment Rate over Time",
+    "verification_cost": "Verification Cost over Time",
+}
+
+
+# ============================================================
+# Helpers
+# ============================================================
+
+def get_marker_indices(time, ejection_times):
+    """
+    Convert ejection times into indices of the nearest
+    observations in the merged time series.
+    """
+    time = np.asarray(time)
+    indices = []
+
+    for t in ejection_times:
+        idx = np.searchsorted(time, t)
+
+        if idx == 0:
+            nearest = 0
+        elif idx == len(time):
+            nearest = len(time) - 1
+        elif abs(time[idx] - t) < abs(time[idx - 1] - t):
+            nearest = idx
+        else:
+            nearest = idx - 1
+
+        indices.append(nearest)
+
+    return sorted(set(indices))
+
+
+def get_ejection_times(df, column, value):
+    """
+    Extract mean ejection times for one strategy or subprofile.
+    """
+    subset = df[df[column] == value]
+    return subset["mean_time"].to_list()
+
+
+def format_plot(metric, title_suffix):
+    plt.xlabel(r"Time $t$", fontsize=12)
+    plt.ylabel(METRIC_LABELS[metric], fontsize=12)
+    plt.title(
+        f"{METRIC_TITLES[metric]} {title_suffix}",
+        fontsize=14
+    )
+    plt.tight_layout()
+
+
+# ============================================================
+# Strategy plots
+# ============================================================
+
+def plot_strategy(metric):
+
+    ejection_df = pd.read_csv(
+        SURVIVAL_DIR / "fisie_ejection_times_strategy.csv"
+    )
+
+    plt.figure(figsize=FIGSIZE)
+
+    for i, strategy in enumerate(STRATEGIES):
+
+        filename = (
+            MERGED_DIR
+            / f"fisie_state_data_strategy_{strategy.lower()}_merged.csv"
+        )
+
+        df = pd.read_csv(filename)
+
+        time = df["Time"]
+        values = df[metric]
+
+        ejection_times = get_ejection_times(
+            ejection_df, "strategy", strategy
+        )
+
+        markers_on = get_marker_indices(time, ejection_times)
+
+        plt.plot(
+            time,
+            values,
+            color=COLOURS[i],
+            label=strategy,
+            linestyle=DASHES[i],
+            marker=MARKERS[i],
+            markevery=markers_on,
+        )
+
+    format_plot(metric, "by Strategy")
+
+    plt.legend(
+        title="Legend — Strategies",
+        title_fontproperties={"weight": "bold", "size": "small"},
+        loc=0,
+        markerfirst=True,
+        handlelength=3,
+    )
+
+    plt.show()
+
+
+# ============================================================
+# Ablation and oracle plots
+# ============================================================
+
+def plot_profile(profile, metric):
+
+    subprofiles = SUBPROFILES[profile]
+
+    plt.figure(figsize=FIGSIZE)
+
+    for i, subprofile in enumerate(subprofiles):
+
+        merged_filename = (
+            MERGED_DIR
+            / f"fisie_state_data_{profile}_{subprofile}_merged.csv"
+        )
+
+        survival_filename = (
+            SURVIVAL_DIR
+            / f"fisie_ejection_times_{profile}_{subprofile}.csv"
+        )
+
+        df = pd.read_csv(merged_filename)
+        ejection_df = pd.read_csv(survival_filename)
+
+        time = df["Time"]
+        values = df[metric]
+
+        ejection_times = get_ejection_times(
+            ejection_df, "subprofile", subprofile
+        )
+
+        markers_on = get_marker_indices(time, ejection_times)
+
+        plt.plot(
+            time,
+            values,
+            color=COLOURS[i],
+            label=subprofile,
+            linestyle=DASHES[i],
+            marker=MARKERS[i],
+            markevery=markers_on,
+        )
+
+    title_suffix = (
+        "by Ablation Configuration"
+        if profile == "ablation"
+        else "by Oracle Policy"
+    )
+
+    legend_title = (
+        "Legend — Ablation"
+        if profile == "ablation"
+        else "Legend — Oracle Policy"
+    )
+
+    format_plot(metric, title_suffix)
+
+    plt.legend(
+        title=legend_title,
+        title_fontproperties={"weight": "bold", "size": "small"},
+        loc=0,
+        markerfirst=True,
+        handlelength=3,
+    )
+
+    plt.show()
+
+
+# ============================================================
+# Main
+# ============================================================
+
+if __name__ == "__main__":
+
+    # Strategy plots.
+    for metric in PLOT_COLUMNS["strategy"]:
+        plot_strategy(metric)
+
+    # Ablation plots.
+    for metric in PLOT_COLUMNS["ablation"]:
+        plot_profile("ablation", metric)
+
+    # Oracle plots.
+    for metric in PLOT_COLUMNS["oracle"]:
+        plot_profile("oracle", metric)
