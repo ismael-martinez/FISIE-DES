@@ -30,170 +30,165 @@ PERCENTILES = [0.75, 0.50, 0.25, 0.00]
 # Ejection-time calculations
 # ============================================================
 
-def get_ejection_times(filenames, percentiles=PERCENTILES):
-    """
-    Calculate the time at which each simulation reaches each
-    remaining subhonest-population threshold.
+class FisieData:
 
-    The final fog_count is treated as the honest-node baseline.
-    """
+    def __init__(self, filenames, strategy=None):
+        self.dataframes = []
+        self.indices = []
 
-    simulation_times = {p: [] for p in percentiles}
-
-    for filename in filenames:
-        df = pd.read_csv(filename)
-
-        required = ["Time", "fog_count"]
-        missing = set(required) - set(df.columns)
-
-        if missing:
-            raise ValueError(
-                f"{filename} is missing columns: {missing}"
+        for filename in filenames:
+            df = pd.read_csv(
+                filename,
+                low_memory=False,
+                dtype={
+                    "oracle_audit": "string",
+                    "audit_passed": "string",
+                }
             )
 
-        df = df[required].copy()
-        df["Time"] = pd.to_numeric(df["Time"], errors="coerce")
-        df["fog_count"] = pd.to_numeric(
-            df["fog_count"], errors="coerce"
-        )
+            if strategy is not None:
+                strategy_name = strategy.name.lower()
+                strategy_value = str(strategy.value).lower()
+                strategy_col = df["strategy"].astype(str).str.lower()
 
-        df = (
-            df.dropna()
-              .sort_values("Time")
-              .reset_index(drop=True)
-        )
+                df = df[
+                    (strategy_col == strategy_name)
+                    | (strategy_col == strategy_value)
+                ]
 
-        if df.empty:
-            raise ValueError(f"No usable data in {filename}")
+            df = df[["Time", "fog_count"]].copy()
 
-        initial_count = df.iloc[0]["fog_count"]
-        honest_count = df.iloc[-1]["fog_count"]
-
-        subhonest_count = initial_count - honest_count
-
-        if subhonest_count <= 0:
-            raise ValueError(
-                f"No subhonest population identified in {filename}"
+            df["Time"] = pd.to_numeric(df["Time"], errors="coerce")
+            df["fog_count"] = pd.to_numeric(
+                df["fog_count"], errors="coerce"
             )
+
+            df = (
+                df.dropna()
+                  .sort_values("Time")
+                  .reset_index(drop=True)
+            )
+
+            if df.empty:
+                raise ValueError(f"No usable data in {filename}")
+
+            self.dataframes.append(df)
+            self.indices.append(0)
+
+    def get_ejection_times(self, percentiles=PERCENTILES,
+                           strategy=False):
+        """
+        Advance each simulation iterator through the percentile
+        thresholds, recording the first crossing time.
+        """
+
+        thresholds = []
+
+        # Calculate a separate threshold for each simulation.
+        for df in self.dataframes:
+            initial_count = df.iloc[0]["fog_count"]
+
+            if strategy:
+                thresholds.append({
+                    p: p * initial_count
+                    for p in percentiles
+                })
+
+            else:
+                honest_count = df.iloc[-1]["fog_count"]
+                subhonest_count = initial_count - honest_count
+
+                if subhonest_count <= 0:
+                    raise ValueError(
+                        "No subhonest population identified."
+                    )
+
+                thresholds.append({
+                    p: honest_count + p * subhonest_count
+                    for p in percentiles
+                })
+
+        # Store crossing times for each percentile.
+        simulation_times = {p: [] for p in percentiles}
+
+        # Process percentiles in descending order.
+        for p in percentiles:
+
+            for i, df in enumerate(self.dataframes):
+                idx = self.indices[i]
+                threshold = thresholds[i][p]
+
+                # Advance until the threshold is reached.
+                while (
+                    idx < len(df)
+                    and df.loc[idx, "fog_count"] > threshold
+                ):
+                    idx += 1
+
+                if idx == len(df):
+                    raise ValueError(
+                        f"Simulation {i} never reached the "
+                        f"{p:.0%} remaining-population threshold "
+                        f"({threshold}). Minimum observed count: "
+                        f"{df['fog_count'].min()}."
+                    )
+
+                simulation_times[p].append(df.loc[idx, "Time"])
+
+                # Preserve the iterator position for the next percentile.
+                self.indices[i] = idx
+
+        # Aggregate results across simulations.
+        results = {}
 
         for p in percentiles:
-            threshold = honest_count + p * subhonest_count
+            times = np.asarray(simulation_times[p])
 
-            crossing = df[df["fog_count"] <= threshold]
+            results[p] = {
+                "percent_remaining": p,
+                "mean_time": np.mean(times),
+                "std_time": np.std(times),
+                "min_time": np.min(times),
+                "max_time": np.max(times),
+            }
 
-            if crossing.empty:
-                raise ValueError(
-                    f"{filename} never reached the {p:.0%} "
-                    f"remaining-population threshold."
-                )
+        return pd.DataFrame(results.values())
 
-            crossing_time = crossing.iloc[0]["Time"]
-            simulation_times[p].append(crossing_time)
-
-    # Aggregate across simulations.
-    results = []
-
-    for p in percentiles:
-        times = np.asarray(simulation_times[p])
-
-        results.append({
-            "percent_remaining": p,
-            "mean_time": np.mean(times),
-            "std_time": np.std(times),
-            "min_time": np.min(times),
-            "max_time": np.max(times),
-        })
-
-    return pd.DataFrame(results)
-
-
-# ============================================================
-# Strategy profile
-# ============================================================
 
 def get_strategy_ejection_times(strategy):
+
+    # Honest nodes are not expected to be ejected.
+    if strategy.name.lower() == "honest":
+        return None
+
     filenames = [
         SIM_DIR / f"fisie_state_data_strategy_{i}.csv"
         for i in range(NUM_SIMULATIONS)
     ]
 
-    strategy_name = strategy.name
+    data = FisieData(filenames, strategy=strategy)
 
-    # Each simulation contains all strategies.
-    filtered_filenames = []
+    results = data.get_ejection_times(strategy=True)
+    results.insert(0, "strategy", strategy.name)
 
-    for filename in filenames:
-        df = pd.read_csv(filename)
+    return results
 
-        df = df[df["strategy"] == strategy_name][
-            ["Time", "fog_count"]
-        ]
-
-        if df.empty:
-            raise ValueError(
-                f"No data for {strategy_name} in {filename}"
-            )
-
-        # Use temporary filtered files only in memory.
-        filtered_filenames.append(df.reset_index(drop=True))
-
-    # Calculate directly from the filtered DataFrames.
-    simulation_times = {p: [] for p in PERCENTILES}
-
-    for df in filtered_filenames:
-        df = df.sort_values("Time").reset_index(drop=True)
-
-        initial_count = df.iloc[0]["fog_count"]
-
-        for p in PERCENTILES:
-            threshold = p * initial_count
-            crossing = df[df["fog_count"] <= threshold]
-
-            if crossing.empty:
-                raise ValueError(
-                    f"{strategy_name} never reached {p:.0%} "
-                    "remaining population."
-                )
-
-            simulation_times[p].append(
-                crossing.iloc[0]["Time"]
-            )
-
-    results = []
-
-    for p in PERCENTILES:
-        times = np.asarray(simulation_times[p])
-
-        results.append({
-            "strategy": strategy_name,
-            "percent_remaining": p,
-            "mean_time": np.mean(times),
-            "std_time": np.std(times),
-            "min_time": np.min(times),
-            "max_time": np.max(times),
-        })
-
-    return pd.DataFrame(results)
-
-
-# ============================================================
-# Profile/subprofile processing
-# ============================================================
 
 def get_profile_ejection_times(profile, subprofile):
+
     filenames = [
-        BASE_DIR
-        / f"fisie_state_data_{profile}_{subprofile}{i}.csv"
+        SIM_DIR / f"fisie_state_data_{profile}_{subprofile}_{i}.csv"
         for i in range(NUM_SIMULATIONS)
     ]
 
-    results = get_ejection_times(filenames)
+    data = FisieData(filenames)
+
+    results = data.get_ejection_times()
 
     results.insert(0, "subprofile", subprofile)
     results.insert(0, "profile", profile)
 
     return results
-
 
 # ============================================================
 # Main
@@ -205,9 +200,10 @@ if __name__ == "__main__":
     strategy_results = []
 
     for strategy in Strategy:
-        strategy_results.append(
-            get_strategy_ejection_times(strategy)
-        )
+        results = get_strategy_ejection_times(strategy)
+
+        if results is not None:
+            strategy_results.append(results)
 
     strategy_results = pd.concat(
         strategy_results,
@@ -218,6 +214,8 @@ if __name__ == "__main__":
         SURVIVAL_DIR / "fisie_ejection_times_strategy.csv",
         index=False
     )
+
+    print("Created fisie_ejection_times_strategy.csv")
 
     # Ablation and oracle: one output per subprofile.
     for profile, subprofiles in SUBPROFILES.items():
@@ -234,10 +232,8 @@ if __name__ == "__main__":
             )
 
             results.to_csv(
-                BASE_DIR / output_name,
+                SURVIVAL_DIR / output_name,
                 index=False
             )
 
             print(f"Created {output_name}")
-
-    print("Created fisie_ejection_times_strategy.csv")

@@ -25,7 +25,7 @@ VERBOSE = False
 simulation = None
 FNS = None # fog node set
 
-fog_per = 200
+fog_per = 250
 num_strategies = len(Strategy)
 
 # oracle_omega_min = 0.02
@@ -336,21 +336,23 @@ class IoTFogEnv:
 
 ### Simulation #######################
 
-profiles = ['strategy', 'ablation', 'oracle']
-for profile in profiles:
 
 
-    subprofiles = ['']
 
-    if profile == "ablation":
-        subprofiles = ['reponly', 'colonly', 'mixed']
+for sim_n in range(42, 50): #50
+    print(f"Simulation {sim_n}")
 
-    if profile == "oracle":
-        subprofiles = ['dynamic', 'min', 'max']
+    profiles = ['strategy', 'ablation', 'oracle']
+    for profile in profiles:
 
+        subprofiles = ['']
 
-    for sim_n in range(5, 50): #50
-        print(f"Simulation {sim_n}")
+        if profile == "ablation":
+            subprofiles = ['reponly', 'colonly', 'mixed']
+
+        if profile == "oracle":
+            subprofiles = ['dynamic', 'min', 'max']
+
         for sub in subprofiles:
             if len(sub)>0:
                 print(sub)
@@ -366,14 +368,6 @@ for profile in profiles:
             Audit.reset_ids()
             Audits = []
 
-            ####### Setup #######
-
-            # # f fog nodes per strategy (5)
-            # fog_nodes = [None]*(fog_per * num_strategies)
-            # for s in range(num_strategies):
-            #     for f in range(fog_per):
-            #         idx = f + s*fog_per
-            #         fog_nodes[idx] = FC.FogNode(FC.Strategy(s))
 
             ###### State variables ######
 
@@ -383,7 +377,7 @@ for profile in profiles:
             payment_state = []
             # Store states in csv file
 
-            suffix = f"ar_{profile}"
+            suffix = f"{profile}"
             if len(sub) > 0:
                 suffix += f"_{sub}"
             folder = "sim"
@@ -401,7 +395,7 @@ for profile in profiles:
                 simulation.initialize_file(csvfile_name, fieldnames)
 
                 for s in range(num_strategies):
-                    first_row = [0, 0, FC.Strategy(s).name, fog_per, reliability_init, np.nan, 0, np.nan, np.nan]
+                    first_row = [0, 0, FC.Strategy(s).name, fog_per, reliability_init, 0, 0, np.nan, np.nan]
                     simulation.append_to_file(first_row)
 
             elif simulation.profile == "ablation":
@@ -410,16 +404,16 @@ for profile in profiles:
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per*num_strategies), reliability_init, np.nan, np.nan, np.nan, np.nan]
+                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, np.nan, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
             elif simulation.profile == "oracle":
                 csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'oracle_rate', 'verification_cost', 'false_payments', 'oracle_audit',
+                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'oracle_rate', 'verification_cost', 'false_payment_rate', 'oracle_audit',
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per * num_strategies), np.nan, np.nan, np.nan, np.nan, np.nan]
+                first_row = [0, 0, (fog_per * num_strategies), np.nan, 0, np.nan, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
 

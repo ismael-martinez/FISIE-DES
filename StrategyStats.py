@@ -1,13 +1,17 @@
 import pandas as pd
 import numpy as np
 import FISIE_classes as FC
+from StrategyDistributions import Strategy
 import math
 
 STEP = 0.05
 t_idx_mrg = 0 # will set later
 
-suffix = "ar_0-05_"
+
+
 base_file = "fisie_state_data_"
+
+
 
 
 class FisieDataFrames(object):
@@ -77,12 +81,33 @@ class FisieDataFrames(object):
 
 
 
-# Read DataFrames
-base_file_name = f"{base_file}{suffix}"
-time_col = "Time"
-num_files = 50
-for s in FC.Strategy:
-    FDF = FisieDataFrames(base_file_name, s.name, time_col, num_files)
-    FDF.get_avg_ejection()
+# Profiles
+profiles = ['strategy', 'ablation', 'oracle']
+for profile in profiles:
 
+    subprofiles = ['']
+
+    if profile == "ablation":
+        subprofiles = ['reponly', 'colonly', 'mixed']
+
+    if profile == "oracle":
+        subprofiles = ['dynamic', 'min', 'max']
+
+
+    for sub in subprofiles:
+        file_path = None
+        if len(sub) > 0:
+            file_name = f"{base_file}_{profile}_{sub}_merged.csv"
+        else:
+            file_name = f"{base_file}_{profile}_merged.csv"
+
+    # Read DataFrames
+    time_col = "Time"
+    num_files = 50
+    if profile == "strategy":
+        for s in Strategy:
+            FDF = FisieDataFrames(file_name, s.name, time_col, num_files)
+            FDF.get_avg_ejection()
+    else:
+        ...
 

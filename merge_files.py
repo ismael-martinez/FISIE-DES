@@ -18,7 +18,7 @@ SURVIVAL_DIR.mkdir(exist_ok=True)
 # ============================================================
 
 NUM_SIMULATIONS = 50
-STEP = 0.25
+STEP = 0.2
 TIME_COL = "Time"
 
 
@@ -62,10 +62,10 @@ class FisieDataFrames:
 
         for filename in filenames:
             df = pd.read_csv(filename, low_memory=False,
-    dtype={
-        "oracle_audit": "string",
-        "audit_passed": "string",
-    })
+            dtype={
+                "oracle_audit": "string",
+                "audit_passed": "string",
+            })
 
             required = [time_col] + columns
             missing = set(required) - set(df.columns)
