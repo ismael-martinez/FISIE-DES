@@ -30,7 +30,7 @@ SUBPROFILES = {
 # Metrics to plot. Edit these lists as needed.
 PLOT_COLUMNS = {
     "strategy": ["avg_reliability", "avg_profit"],
-    "ablation": ["avg_reliability", "false_payment_rate", "verification_costs"],
+    "ablation": ["avg_reliability", "false_payment_rate", "verification_cost"],
     "oracle": ["false_payment_rate", "verification_cost"],
 }
 
@@ -56,7 +56,6 @@ METRIC_LABELS = {
     "avg_profit": r"Avg. Net Profit $\psi_f(t)$",
     "false_payment_rate": "False Payment Rate",
     "verification_cost": "Verification Cost",
-"verification_costs": "Verification Cost",
 }
 
 METRIC_TITLES = {
@@ -64,7 +63,6 @@ METRIC_TITLES = {
     "avg_profit": "Net Profit over Time",
     "false_payment_rate": "False Payment Rate over Time",
     "verification_cost": "Verification Cost over Time",
-    "verification_costs": "Verification Cost",
 }
 
 

@@ -187,7 +187,7 @@ class FogNode:
     def process_request(self, request):
         if self.strategy != Strategy.Honest:
             self.honesty = BD.beta_sample(self.alpha, self.beta)
-        self.costs -= self.honesty * request.cost
+        self.costs += self.honesty * request.cost
         return
 
     def receive_payment(self, payment):

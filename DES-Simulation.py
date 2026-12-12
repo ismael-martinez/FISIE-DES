@@ -15,12 +15,6 @@ from StrategyDistributions import Strategy
 
 
 
-
-# todo fix
-# Arrival Rates
-# oracle_AR = 1
-# IoT_AR = 50
-# oracle_iot_fraction =  oracle_AR/IoT_AR
 VERBOSE = False
 simulation = None
 FNS = None # fog node set
@@ -218,7 +212,7 @@ def state_update(env, audit):
         fog_rel = [f.reliability for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        fog_profits = [(f.revenue) for f in FNS.fog_nodes
+        fog_profits = [(f.revenue-f.costs) for f in FNS.fog_nodes
                        if f.strategy == fn_strategy]
 
         #strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
@@ -251,7 +245,7 @@ def state_update(env, audit):
 
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        fog_profits = [(f.revenue) for f in FNS.fog_nodes]
+        fog_profits = [(f.revenue-f.costs) for f in FNS.fog_nodes]
         verification_costs = IoT.verification_costs + Oracle.verification_costs
 
         # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
@@ -349,7 +343,7 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['ablation', 'oracle'] #['strategy', 'ablation', 'oracle']
+    profiles = ['strategy'] #['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']
