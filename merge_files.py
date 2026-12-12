@@ -29,7 +29,7 @@ PROFILE_COLUMNS = {
         "fog_count",
         "avg_reliability",
         "false_payment_rate",
-        "verification_costs",
+        "verification_cost",
         "avg_profit",
     ],
     "oracle": [
