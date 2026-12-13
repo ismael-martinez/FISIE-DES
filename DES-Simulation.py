@@ -262,10 +262,11 @@ def state_update(env, audit):
         else:
             fpr = IoT.false_payments / IoT.payments
 
+        cummulative_false_payments = IoT.false_payments
 
         # Append to csv
 
-        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, fpr, profit_avg, verification_costs,
+        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, fpr, cummulative_false_payments, profit_avg, verification_costs,
                    audit.oracle, audit.audit_pass]
         simulation.append_to_file(new_row)
 
@@ -344,7 +345,7 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['strategy', 'ablation', 'oracle']
+    profiles = ['ablation']#['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']
@@ -404,11 +405,11 @@ for sim_n in range(0, 50): #(0, 50)
 
             elif simulation.profile == "ablation":
                 csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'false_payment_rate', 'avg_profit', 'verification_cost', 'oracle_audit',
+                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'false_payment_rate', 'false_payments', 'avg_profit', 'verification_cost', 'oracle_audit',
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, 0,0, np.nan, np.nan]
+                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, 0,0, 0, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
             elif simulation.profile == "oracle":
