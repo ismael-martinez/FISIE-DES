@@ -24,7 +24,7 @@ STRATEGIES = [
 
 SUBPROFILES = {
     "ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ["min", "max", "dynamic"],
+    "oracle": ["min", "max", "mid", "dynamic"],
 }
 
 # Metrics to plot. Edit these lists as needed.

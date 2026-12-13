@@ -317,6 +317,7 @@ class IoTFogEnv:
             "min": {"theta_r": 0.5, "omega_policy": "min"},
             "max": {"theta_r": 0.5, "omega_policy": "max"},
             "dynamic": {"theta_r": 0.5, "omega_policy": "dynamic"},
+            "mid": {"theta_r": 0.5, "omega_policy": "mid"},
         }
     }
 
@@ -343,7 +344,7 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['strategy'] #['strategy', 'ablation', 'oracle']
+    profiles = ['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']

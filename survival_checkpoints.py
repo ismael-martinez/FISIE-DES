@@ -20,7 +20,7 @@ NUM_SIMULATIONS = 50
 
 SUBPROFILES = {
     "ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ["dynamic", "min", "max"],
+    "oracle": ["dynamic", "min", "max", "mid"],
 }
 
 PERCENTILES = [0.75, 0.50, 0.25, 0.00]
