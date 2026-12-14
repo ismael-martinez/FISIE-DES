@@ -346,7 +346,7 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['ablation', 'oracle']#['strategy', 'ablation', 'oracle']
+    profiles = ['strategy']#['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']
