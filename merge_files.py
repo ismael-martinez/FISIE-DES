@@ -43,8 +43,8 @@ PROFILE_COLUMNS = {
 
 # Subprofiles to process for each profile.
 SUBPROFILES = {
-    #"ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ['mid']#["dynamic", "min", "max"],
+    "ablation": ["reponly", "colonly", "mixed"],
+    "oracle": ["dynamic", "min", "max", "mid"],
 }
 
 
@@ -272,8 +272,8 @@ def merge_profile(profile, subprofile):
 if __name__ == "__main__":
 
     # Strategy: one output file per strategy.
-    # for strategy in Strategy:
-    #     merge_strategy(strategy)
+    for strategy in Strategy:
+        merge_strategy(strategy)
 
     # Ablation and oracle: one output per subprofile.
     for profile, subprofiles in SUBPROFILES.items():

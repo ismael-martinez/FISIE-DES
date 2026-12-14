@@ -39,7 +39,7 @@ class IIMSC:
     rep_inc = 1  # r^+
     rep_dec = 2  # r^-
     collateral_dec = 1  # d^-
-    deposit = 4  # D
+    deposit = 3  # D
 
     # default is 50/50
     theta_r = 0.5
@@ -66,16 +66,15 @@ class IIMSC:
     @classmethod
     def set_omega_policy(cls, omega_policy):
         cls.omega_policy = omega_policy
-        if omega_policy == "dynamic":
-            cls.dynamic_omega() # sets lambda^O = omega*lambda^I
-        else:
-            if omega_policy == "mid":
-                cls.omega = (cls.omega_min+cls.omega_max)/2
-            elif omega_policy == "min":
-                cls.omega = cls.omega_min
-            elif omega_policy == "max":
-                cls.omega = cls.omega_max
-            cls.oracle_AR = cls.omega*cls.IoT_AR
+        # if omega_policy == "dynamic":
+        #     cls.dynamic_omega() # sets lambda^O = omega*lambda^I
+        if omega_policy == "mid":
+            cls.omega = (cls.omega_min+cls.omega_max)/2
+        elif omega_policy == "min":
+            cls.omega = cls.omega_min
+        elif omega_policy == "max":
+            cls.omega = cls.omega_max
+        cls.oracle_AR = cls.omega*cls.IoT_AR
 
     @classmethod
     def dynamic_omega(cls):

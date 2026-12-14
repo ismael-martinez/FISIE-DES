@@ -262,11 +262,11 @@ def state_update(env, audit):
         else:
             fpr = IoT.false_payments / IoT.payments
 
-        cummulative_false_payments = IoT.false_payments
+        cumulative_false_payments = IoT.false_payments
 
         # Append to csv
 
-        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, fpr, cummulative_false_payments, profit_avg, verification_costs,
+        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, fpr, cumulative_false_payments, profit_avg, verification_costs,
                    audit.oracle, audit.audit_pass]
         simulation.append_to_file(new_row)
 
@@ -289,10 +289,11 @@ def state_update(env, audit):
             fpr = 0
         else:
             fpr = IoT.false_payments / IoT.payments
+        cumulative_false_payments = IoT.false_payments
 
         # Append to csv
 
-        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, SC.oracle_AR, verification_costs, fpr,
+        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, SC.oracle_AR, verification_costs, fpr, cumulative_false_payments,
                    audit.oracle, audit.audit_pass]
         simulation.append_to_file(new_row)
 
@@ -345,13 +346,15 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['ablation']#['strategy', 'ablation', 'oracle']
+    profiles = ['ablation', 'oracle']#['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']
 
         if profile == "ablation":
             subprofiles = ['reponly', 'colonly', 'mixed']
+            if sim_n == 0:
+                subprofiles = ['colonly', 'mixed']
 
         if profile == "oracle":
             subprofiles = ['dynamic', 'min', 'max']
@@ -375,6 +378,10 @@ for sim_n in range(0, 50): #(0, 50)
 
             FNS = FogNodeSet(fog_per, num_strategies)
             SC.FNS = FNS
+            if len(sub)>0 and sub == "dynamic":
+                SC.dynamic_omega()
+
+
             # Reset Audit cycle count
             Audit.reset_ids()
             Audits = []
@@ -409,12 +416,12 @@ for sim_n in range(0, 50): #(0, 50)
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, 0,0, 0, np.nan, np.nan]
+                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, 0,0,0, 0, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
             elif simulation.profile == "oracle":
                 csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
-                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'oracle_rate', 'verification_cost', 'false_payment_rate', 'oracle_audit',
+                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'oracle_rate', 'verification_cost', 'false_payment_rate', 'false_payments', 'oracle_audit',
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
