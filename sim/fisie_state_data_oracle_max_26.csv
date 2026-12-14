@@ -1,5 +1,5 @@
 Time,audit_cycle,fog_count,avg_reliability,oracle_rate,verification_cost,false_payment_rate,false_payments,oracle_audit,audit_passed
-0,0,1250,0.75,nan,0,nan,nan,nan
+0,0,1250,0.75,nan,0,nan,0,nan,nan
 0.004780503433512803,1,1250,0.7499,5.0,0.00778212719909451,0,0,False,False
 0.012955520337470244,2,1250,0.7498,5.0,0.017516188099670284,0,0,False,False
 0.03627855519501145,3,1250,0.7497,5.0,0.03196711059528438,0,0,False,False
