@@ -29,6 +29,7 @@ PROFILE_COLUMNS = {
         "fog_count",
         "avg_reliability",
         "false_payment_rate",
+        "false_payments",
         "verification_cost",
         "avg_profit",
     ],
@@ -38,6 +39,7 @@ PROFILE_COLUMNS = {
         "oracle_rate",
         "verification_cost",
         "false_payment_rate",
+        "false_payments",
     ],
 }
 

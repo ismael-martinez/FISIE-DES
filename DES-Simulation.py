@@ -346,18 +346,16 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['strategy']#['strategy', 'ablation', 'oracle']
+    profiles = ['oracle']#['strategy', 'ablation', 'oracle']
     for profile in profiles:
 
         subprofiles = ['']
 
         if profile == "ablation":
             subprofiles = ['reponly', 'colonly', 'mixed']
-            if sim_n == 0:
-                subprofiles = ['colonly', 'mixed']
 
         if profile == "oracle":
-            subprofiles = ['dynamic', 'min', 'max']
+            subprofiles = ['mid'] #['dynamic', 'min', 'max', 'mid']
 
         for sub in subprofiles:
             if len(sub)>0:
@@ -416,7 +414,7 @@ for sim_n in range(0, 50): #(0, 50)
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per*num_strategies), reliability_init, 0, 0,0,0, 0, np.nan, np.nan]
+                first_row = [0, 0, (fog_per*num_strategies), reliability_init, np.nan, 0,0, 0, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
             elif simulation.profile == "oracle":
@@ -425,7 +423,7 @@ for sim_n in range(0, 50): #(0, 50)
                               'audit_passed']
                 simulation.initialize_file(csvfile_name, fieldnames)
 
-                first_row = [0, 0, (fog_per * num_strategies), reliability_init, np.nan, 0, np.nan, np.nan, np.nan]
+                first_row = [0, 0, (fog_per * num_strategies), reliability_init, np.nan, 0, np.nan, 0, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
 

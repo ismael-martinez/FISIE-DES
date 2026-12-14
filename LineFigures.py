@@ -40,7 +40,7 @@ LEGEND_LABELS = {
 # Metrics to plot. Edit these lists as needed.
 PLOT_COLUMNS = {
     "strategy": ["avg_reliability", "avg_profit"],
-    "ablation": ["avg_reliability", "false_payment_rate", "verification_cost"],
+    "ablation": ["avg_reliability", "false_payment_rate", "false_payments"],
     "oracle": ["false_payment_rate", "verification_cost", "false_payments"],
 }
 
@@ -66,6 +66,7 @@ METRIC_LABELS = {
     "avg_profit": r"Avg. Net Profit $\psi_f(t)$",
     "false_payment_rate": "False Payment Rate",
     "verification_cost": "Verification Cost",
+    "false_payments": "False Payments",
 }
 
 METRIC_TITLES = {
@@ -73,6 +74,7 @@ METRIC_TITLES = {
     "avg_profit": "Net Profit over Time",
     "false_payment_rate": "False Payment Rate over Time",
     "verification_cost": "Verification Cost over Time",
+    "false_payments": "False Payments over Time",
 }
 
 
@@ -186,6 +188,12 @@ def plot_profile(profile, metric):
 
     plt.figure(figsize=FIGSIZE)
 
+    # Load all survival results for this profile.
+    survival_filename = (
+        SURVIVAL_DIR / f"fisie_ejection_times_{profile}.csv"
+    )
+    survival_df = pd.read_csv(survival_filename)
+
     for i, subprofile in enumerate(subprofiles):
 
         merged_filename = (
@@ -193,19 +201,13 @@ def plot_profile(profile, metric):
             / f"fisie_state_data_{profile}_{subprofile}_merged.csv"
         )
 
-        survival_filename = (
-            SURVIVAL_DIR
-            / f"fisie_ejection_times_{profile}_{subprofile}.csv"
-        )
-
         df = pd.read_csv(merged_filename)
-        ejection_df = pd.read_csv(survival_filename)
 
         time = df["Time"]
         values = df[metric]
 
         ejection_times = get_ejection_times(
-            ejection_df, "subprofile", subprofile
+            survival_df, "subprofile", subprofile
         )
 
         markers_on = get_marker_indices(time, ejection_times)
@@ -214,7 +216,7 @@ def plot_profile(profile, metric):
             time,
             values,
             color=COLOURS[i],
-            label= LEGEND_LABELS[subprofile],
+            label=LEGEND_LABELS[subprofile],
             linestyle=DASHES[i],
             marker=MARKERS[i],
             markevery=markers_on,

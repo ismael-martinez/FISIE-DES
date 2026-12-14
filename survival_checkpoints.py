@@ -175,18 +175,15 @@ def get_strategy_ejection_times(strategy):
 
 
 def get_profile_ejection_times(profile, subprofile):
-
     filenames = [
         SIM_DIR / f"fisie_state_data_{profile}_{subprofile}_{i}.csv"
         for i in range(NUM_SIMULATIONS)
     ]
 
     data = FisieData(filenames)
-
     results = data.get_ejection_times()
 
     results.insert(0, "subprofile", subprofile)
-    results.insert(0, "profile", profile)
 
     return results
 
@@ -217,8 +214,10 @@ if __name__ == "__main__":
 
     print("Created fisie_ejection_times_strategy.csv")
 
-    # Ablation and oracle: one output per subprofile.
+    # Ablation and oracle: one output per profile.
     for profile, subprofiles in SUBPROFILES.items():
+
+        profile_results = []
 
         for subprofile in subprofiles:
             results = get_profile_ejection_times(
@@ -226,14 +225,18 @@ if __name__ == "__main__":
                 subprofile
             )
 
-            output_name = (
-                f"fisie_ejection_times_{profile}_"
-                f"{subprofile}.csv"
-            )
+            profile_results.append(results)
 
-            results.to_csv(
-                SURVIVAL_DIR / output_name,
-                index=False
-            )
+        profile_results = pd.concat(
+            profile_results,
+            ignore_index=True
+        )
 
-            print(f"Created {output_name}")
+        output_name = f"fisie_ejection_times_{profile}.csv"
+
+        profile_results.to_csv(
+            SURVIVAL_DIR / output_name,
+            index=False
+        )
+
+        print(f"Created {output_name}")
