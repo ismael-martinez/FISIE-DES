@@ -245,12 +245,11 @@ def state_update(env, audit):
 
         # strat_fog_reps = [f.reputation for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
         # strat_fog_collateral = [f.collateral for f in FNS.fog_nodes if f.active and f.strategy == fn_strategy]
-        fog_profits = [(f.revenue-f.costs) for f in FNS.fog_nodes]
         verification_costs = IoT.verification_costs + Oracle.verification_costs
 
         # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
 
-
+        fog_profits = [(f.revenue - f.costs) for f in FNS.fog_nodes]
         profit_avg = np.nan
         if len(fog_profits) > 0:
             profit_avg = np.mean(fog_profits)
@@ -271,6 +270,10 @@ def state_update(env, audit):
         simulation.append_to_file(new_row)
 
     elif simulation.profile == "oracle":
+
+        if audit.oracle and SC.omega_policy == "reactive":
+            SC.reactive_omega(audit.audit_pass)
+
         verification_costs = IoT.verification_costs + Oracle.verification_costs
 
         # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
@@ -297,6 +300,40 @@ def state_update(env, audit):
                    audit.oracle, audit.audit_pass]
         simulation.append_to_file(new_row)
 
+    elif simulation.profile == "mixed":
+
+        verification_costs = IoT.verification_costs + Oracle.verification_costs
+
+        # strat_fog_honesty = [f.honesty for f in fog_nodes if f.active and f.strategy == fn_strategy]
+        # active_fog = [f for f in FNS.fog_nodes if f.active]
+        # fog_count = 0
+        # fog_count = len(active_fog)
+        #
+        fog_rel = [f.reliability for f in FNS.fog_nodes if f.active]
+        rel_avg, fog_count = np.nan, 0
+        if len(fog_rel) > 0:
+            rel_avg, fog_count = np.mean(fog_rel), len(fog_rel)
+
+        fog_profits = [(f.revenue - f.costs) for f in FNS.fog_nodes]
+        profit_avg = np.nan
+        if len(fog_profits) > 0:
+            profit_avg = np.mean(fog_profits)
+
+
+        # false payment rate
+        fpr = np.nan
+        if IoT.payments == 0:
+            fpr = 0
+        else:
+            fpr = IoT.false_payments / IoT.payments
+        cumulative_false_payments = IoT.false_payments
+
+        # Append to csv
+
+        new_row = [env.now, audit.audit_cycle, fog_count, rel_avg, profit_avg, SC.oracle_AR, verification_costs, fpr, cumulative_false_payments,
+                   audit.oracle, audit.audit_pass]
+        simulation.append_to_file(new_row)
+
 
 def verify_continue(env):
     active_count = len([f for f in FNS.fog_nodes if (f.active and f.strategy != Strategy.Honest)])
@@ -313,13 +350,15 @@ class IoTFogEnv:
         "ablation": {
             "reponly": {"theta_r": 1, "omega_policy": "mid"},
             "colonly": {"theta_r": 0, "omega_policy": "mid"},
-            "mixed": {"theta_r": 0.5, "omega_policy": "mid"},
         },
         "oracle": {
             "min": {"theta_r": 0.5, "omega_policy": "min"},
             "max": {"theta_r": 0.5, "omega_policy": "max"},
             "dynamic": {"theta_r": 0.5, "omega_policy": "dynamic"},
-            "mid": {"theta_r": 0.5, "omega_policy": "mid"},
+            "reactive": {"theta_r": 0.5, "omega_policy": "reactive"},
+        },
+        "mixed": {
+            "theta_r": 0.5, "omega_policy": "mid"
         }
     }
 
@@ -346,16 +385,17 @@ class IoTFogEnv:
 for sim_n in range(0, 50): #(0, 50)
     print(f"Simulation {sim_n}")
 
-    profiles = ['oracle']#['strategy', 'ablation', 'oracle']
+    profiles = ['strategy', 'ablation', 'oracle', 'mixed']
+
     for profile in profiles:
 
         subprofiles = ['']
 
         if profile == "ablation":
-            subprofiles = ['reponly', 'colonly', 'mixed']
+            subprofiles = ['reponly', 'colonly']
 
         if profile == "oracle":
-            subprofiles = ['mid'] #['dynamic', 'min', 'max', 'mid']
+            subprofiles = ['dynamic', 'min', 'max', 'reactive']
 
         for sub in subprofiles:
             if len(sub)>0:
@@ -373,6 +413,7 @@ for sim_n in range(0, 50): #(0, 50)
                 simProfile = IoTFogEnv(profile, sub)
             else:
                 simProfile = IoTFogEnv(profile)
+                print('Beginning {}'.format(profile))
 
             FNS = FogNodeSet(fog_per, num_strategies)
             SC.FNS = FNS
@@ -424,6 +465,15 @@ for sim_n in range(0, 50): #(0, 50)
                 simulation.initialize_file(csvfile_name, fieldnames)
 
                 first_row = [0, 0, (fog_per * num_strategies), reliability_init, np.nan, 0, np.nan, 0, np.nan, np.nan]
+                simulation.append_to_file(first_row)
+
+            elif simulation.profile == "mixed":
+                csvfile_name = "{}/fisie_state_data_{}_{}.csv".format(folder, suffix, sim_n)
+                fieldnames = ['Time', 'audit_cycle', 'fog_count', 'avg_reliability', 'avg_profit', 'oracle_rate', 'verification_cost', 'false_payment_rate', 'false_payments', 'oracle_audit',
+                              'audit_passed']
+                simulation.initialize_file(csvfile_name, fieldnames)
+
+                first_row = [0, 0, (fog_per * num_strategies), reliability_init, 0, np.nan, 0, np.nan, 0, np.nan, np.nan]
                 simulation.append_to_file(first_row)
 
 
