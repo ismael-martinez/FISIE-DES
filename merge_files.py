@@ -43,10 +43,21 @@ PROFILE_COLUMNS = {
     ],
 }
 
+MIXED_COLUMNS = [
+    "audit_cycle",
+    "fog_count",
+    "avg_reliability",
+    "oracle_rate",
+    "verification_cost",
+    "false_payment_rate",
+    "false_payments",
+    "avg_profit",
+]
+
 # Subprofiles to process for each profile.
 SUBPROFILES = {
-    "ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ["dynamic", "min", "max", "mid"],
+    "ablation": ["reponly", "colonly"],
+    "oracle": ["dynamic", "min", "max", "reactive"],
 }
 
 
@@ -266,6 +277,41 @@ def merge_profile(profile, subprofile):
     merged.to_csv(MERGED_DIR / output_name, index=False)
     print(f"Created {output_name}")
 
+# ============================================================
+# Mixed baseline profile
+# ============================================================
+
+def merge_mixed():
+    """
+    Reads the 50 mixed baseline simulation files
+    and writes their averaged data.
+    """
+
+    filenames = [
+        SIM_DIR / f"fisie_state_data_mixed_{i}.csv"
+        for i in range(NUM_SIMULATIONS)
+    ]
+
+    merger = FisieDataFrames(
+        filenames=filenames,
+        columns=MIXED_COLUMNS
+    )
+
+    print("Starting to merge mixed baseline")
+    merged = merger.get_merged_data()
+
+    output_name = "fisie_state_data_baseline_merged.csv"
+
+    merged.to_csv(MERGED_DIR / output_name, index=False)
+    print(f"Created {output_name}")
+
+# ============================================================
+# Main
+# ============================================================
+
+# ============================================================
+# Main
+# ============================================================
 
 # ============================================================
 # Main
@@ -281,3 +327,6 @@ if __name__ == "__main__":
     for profile, subprofiles in SUBPROFILES.items():
         for subprofile in subprofiles:
             merge_profile(profile, subprofile)
+
+    # Mixed baseline: one independent output.
+    merge_mixed()

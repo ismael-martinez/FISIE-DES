@@ -24,7 +24,7 @@ STRATEGIES = [
 
 SUBPROFILES = {
     "ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ["min", "max", "mid", "dynamic"],
+    "oracle": ["min", "max", "mid", "dynamic", "reactive"],
 }
 
 LEGEND_LABELS = {
@@ -35,16 +35,14 @@ LEGEND_LABELS = {
     "max": "Max",
     "mid": "Mid",
     "dynamic": "Dynamic",
+    "reactive": "Reactive",
 }
 
 # Metrics to plot. Edit these lists as needed.
 PLOT_COLUMNS = {
     "strategy": ["avg_reliability", "avg_profit"],
-    "ablation": ["avg_reliability", "false_payment_rate", "false_payments"],
-    "oracle": ["false_payment_rate", "verification_cost", "false_payments"],
 }
 
-# Original plotting styles.
 COLOURS = [
     "#0072B2", "#F54A00", "#E69F00",
     "#009E73", "#AA00AA"
@@ -60,21 +58,17 @@ DASHES = [
 
 FIGSIZE = (9, 6.5)
 
-# Labels and titles for each metric.
 METRIC_LABELS = {
     "avg_reliability": r"Avg. Reliability $s_f(t)$",
     "avg_profit": r"Avg. Net Profit $\psi_f(t)$",
     "false_payment_rate": "False Payment Rate",
-    "verification_cost": "Verification Cost",
-    "false_payments": "False Payments",
+    "verification_cost": "Cumulative Verification Cost",
+    "false_payments": "Cumulative False Payments",
 }
 
 METRIC_TITLES = {
     "avg_reliability": "Reliability over Time",
     "avg_profit": "Net Profit over Time",
-    "false_payment_rate": "False Payment Rate over Time",
-    "verification_cost": "Verification Cost over Time",
-    "false_payments": "False Payments over Time",
 }
 
 
@@ -179,16 +173,25 @@ def plot_strategy(metric):
 
 
 # ============================================================
-# Ablation and oracle plots
+# False payment rate and cumulative false payment plots
 # ============================================================
 
-def plot_profile(profile, metric):
+def plot_false_payment_metrics(profile):
 
     subprofiles = SUBPROFILES[profile]
 
-    plt.figure(figsize=FIGSIZE)
+    fig, axes = plt.subplots(
+        2, 1,
+        figsize=(9, 9),
+        sharex=True
+    )
 
-    # Load all survival results for this profile.
+    metrics = [
+        ("false_payment_rate", "False Payment Rate"),
+        ("false_payments", "Cumulative False Payments"),
+    ]
+
+    # Load combined survival results once.
     survival_filename = (
         SURVIVAL_DIR / f"fisie_ejection_times_{profile}.csv"
     )
@@ -204,82 +207,9 @@ def plot_profile(profile, metric):
         df = pd.read_csv(merged_filename)
 
         time = df["Time"]
-        values = df[metric]
 
         ejection_times = get_ejection_times(
             survival_df, "subprofile", subprofile
-        )
-
-        markers_on = get_marker_indices(time, ejection_times)
-
-        plt.plot(
-            time,
-            values,
-            color=COLOURS[i],
-            label=LEGEND_LABELS[subprofile],
-            linestyle=DASHES[i],
-            marker=MARKERS[i],
-            markevery=markers_on,
-        )
-
-    title_suffix = (
-        "by Ablation Configuration"
-        if profile == "ablation"
-        else "by Oracle Policy"
-    )
-
-    legend_title = (
-        "Legend — Ablation"
-        if profile == "ablation"
-        else "Legend — Oracle Policy"
-    )
-
-    format_plot(metric, title_suffix)
-
-    plt.legend(
-        title=legend_title,
-        title_fontproperties={"weight": "bold", "size": "small"},
-        loc=0,
-        markerfirst=True,
-        handlelength=3,
-    )
-
-    plt.show()
-
-def plot_oracle_cost_effectiveness():
-
-    subprofiles = SUBPROFILES["oracle"]
-
-    fig, axes = plt.subplots(
-        2, 1,
-        figsize=(9, 9),
-        sharex=True
-    )
-
-    metrics = [
-        ("false_payments", "Cumulative False Payments"),
-        ("verification_cost", "Cumulative Verification Cost"),
-    ]
-
-    for i, subprofile in enumerate(subprofiles):
-
-        merged_filename = (
-            MERGED_DIR
-            / f"fisie_state_data_oracle_{subprofile}_merged.csv"
-        )
-
-        survival_filename = (
-            SURVIVAL_DIR
-            / f"fisie_ejection_times_oracle_{subprofile}.csv"
-        )
-
-        df = pd.read_csv(merged_filename)
-        ejection_df = pd.read_csv(survival_filename)
-
-        time = df["Time"]
-
-        ejection_times = get_ejection_times(
-            ejection_df, "subprofile", subprofile
         )
 
         markers_on = get_marker_indices(time, ejection_times)
@@ -290,7 +220,7 @@ def plot_oracle_cost_effectiveness():
                 time,
                 df[metric],
                 color=COLOURS[i],
-                label=subprofile,
+                label=LEGEND_LABELS[subprofile],
                 linestyle=DASHES[i],
                 marker=MARKERS[i],
                 markevery=markers_on,
@@ -299,17 +229,93 @@ def plot_oracle_cost_effectiveness():
             ax.set_ylabel(ylabel, fontsize=12)
             ax.grid(alpha=0.2)
 
+    profile_label = (
+        "Ablation Configuration"
+        if profile == "ablation"
+        else "Oracle Policy"
+    )
+
+    legend_title = (
+        "Ablation"
+        if profile == "ablation"
+        else "Oracle Policy"
+    )
+
     axes[0].set_title(
-        "False Payments and Verification Cost by Oracle Policy",
+        f"False Payment Metrics by {profile_label}",
         fontsize=14
     )
 
     axes[1].set_xlabel(r"Time $t$", fontsize=12)
 
     axes[0].legend(
+        title=legend_title,
+        title_fontproperties={"weight": "bold", "size": "small"},
+        loc="best",
+    )
+
+    plt.tight_layout()
+    plt.show()
+
+
+# ============================================================
+# Oracle verification cost
+# ============================================================
+
+def plot_oracle_verification_cost():
+
+    subprofiles = SUBPROFILES["oracle"]
+
+    survival_filename = (
+        SURVIVAL_DIR / "fisie_ejection_times_oracle.csv"
+    )
+    survival_df = pd.read_csv(survival_filename)
+
+    plt.figure(figsize=FIGSIZE)
+
+    for i, subprofile in enumerate(subprofiles):
+
+        merged_filename = (
+            MERGED_DIR
+            / f"fisie_state_data_oracle_{subprofile}_merged.csv"
+        )
+
+        df = pd.read_csv(merged_filename)
+
+        time = df["Time"]
+
+        ejection_times = get_ejection_times(
+            survival_df, "subprofile", subprofile
+        )
+
+        markers_on = get_marker_indices(time, ejection_times)
+
+        plt.plot(
+            time,
+            df["verification_cost"],
+            color=COLOURS[i],
+            label=LEGEND_LABELS[subprofile],
+            linestyle=DASHES[i],
+            marker=MARKERS[i],
+            markevery=markers_on,
+        )
+
+    plt.xlabel(r"Time $t$", fontsize=12)
+    plt.ylabel("Cumulative Verification Cost", fontsize=12)
+
+    plt.title(
+        "Verification Cost over Time by Oracle Policy",
+        fontsize=14
+    )
+
+    plt.grid(alpha=0.2)
+
+    plt.legend(
         title="Oracle Policy",
         title_fontproperties={"weight": "bold", "size": "small"},
         loc="best",
+        markerfirst=True,
+        handlelength=3,
     )
 
     plt.tight_layout()
@@ -326,12 +332,11 @@ if __name__ == "__main__":
     for metric in PLOT_COLUMNS["strategy"]:
         plot_strategy(metric)
 
-    # Ablation plots.
-    for metric in PLOT_COLUMNS["ablation"]:
-        plot_profile("ablation", metric)
+    # Ablation: false payment rate and cumulative false payments.
+    plot_false_payment_metrics("ablation")
 
-    # Oracle plots.
-    # for metric in PLOT_COLUMNS["oracle"]:
-    #     plot_profile("oracle", metric)
-    plot_oracle_cost_effectiveness()
-    plot_profile("oracle", "false_payment_rate")
+    # Oracle: false payment rate and cumulative false payments.
+    plot_false_payment_metrics("oracle")
+
+    # Oracle: verification cost separately.
+    plot_oracle_verification_cost()

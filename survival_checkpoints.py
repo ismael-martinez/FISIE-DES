@@ -20,7 +20,7 @@ NUM_SIMULATIONS = 50
 
 SUBPROFILES = {
     "ablation": ["reponly", "colonly", "mixed"],
-    "oracle": ["dynamic", "min", "max", "mid"],
+    "oracle": ["dynamic", "min", "max", "mid", "reactive"],
 }
 
 PERCENTILES = [0.75, 0.50, 0.25, 0.00]
@@ -175,10 +175,14 @@ def get_strategy_ejection_times(strategy):
 
 
 def get_profile_ejection_times(profile, subprofile):
-    filenames = [
-        SIM_DIR / f"fisie_state_data_{profile}_{subprofile}_{i}.csv"
-        for i in range(NUM_SIMULATIONS)
-    ]
+    if subprofile in ['mid', 'mixed']:
+        filenames = [SIM_DIR / f"fisie_state_data_mixed_{i}.csv"
+                     for i in range(NUM_SIMULATIONS)]
+    else:
+        filenames = [
+            SIM_DIR / f"fisie_state_data_{profile}_{subprofile}_{i}.csv"
+            for i in range(NUM_SIMULATIONS)
+        ]
 
     data = FisieData(filenames)
     results = data.get_ejection_times()

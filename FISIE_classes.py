@@ -45,10 +45,12 @@ class IIMSC:
     theta_r = 0.5
     theta_d = 0.5
     # omega policy
-    omega_policy="" # "mid", "min", "max", "dynamic"
+    omega_policy="" # "mid", "min", "max", "dynamic", "reactive"
     omega_min = 0.02
     omega_max = 0.1
     omega = omega_min
+    kappa = 0.25
+    delta_omega = kappa*(omega_max - omega_min)
 
     # Arrival rates
     IoT_AR = 50
@@ -68,7 +70,7 @@ class IIMSC:
         cls.omega_policy = omega_policy
         # if omega_policy == "dynamic":
         #     cls.dynamic_omega() # sets lambda^O = omega*lambda^I
-        if omega_policy == "mid":
+        if omega_policy == "mid" or omega_policy == "reactive":
             cls.omega = (cls.omega_min+cls.omega_max)/2
         elif omega_policy == "min":
             cls.omega = cls.omega_min
@@ -80,6 +82,15 @@ class IIMSC:
     def dynamic_omega(cls):
         s_avg = cls.average_reliability()
         cls.omega = cls.omega_max - (cls.omega_max - cls.omega_min) * s_avg
+        cls.oracle_AR = cls.omega * cls.IoT_AR
+
+    @classmethod
+    def reactive_omega(cls, audit_pass):
+        if audit_pass:
+            cls.omega -= cls.delta_omega
+        else:
+            cls.omega += cls.delta_omega
+        cls.omega = max(cls.omega_min, min(cls.omega_max, cls.omega))
         cls.oracle_AR = cls.omega * cls.IoT_AR
 
     @classmethod
@@ -217,7 +228,7 @@ class Audit:
         Audit.pass_id = 1
 
     def __init__(self, fog_node, request, oracle=True):
-        if (not oracle and IoTDevices.verification_size > 0) or oracle:
+        if (not oracle and IoTDevices.verification_fraction > 0) or oracle:
             self.audit_cycle = Audit.audit_id
             Audit.audit_id += 1
         else:
@@ -237,7 +248,7 @@ class Audit:
             else:
                 self.audit_pass = True
         else: #IoT
-            verification_factor = IoTDevices.verification_size
+            verification_factor = IoTDevices.verification_fraction
             if verification_factor > honesty_factor:
                 self.audit_pass = False
             elif verification_factor == 0 or honesty_factor == 1:
