@@ -30,7 +30,7 @@ SUBPROFILES = {
 LEGEND_LABELS = {
     "reponly": "Rep.",
     "colonly": "Col.",
-    "mixed": "Mixed.",
+    "mixed": "Mixed",
     "min": "Min",
     "max": "Max",
     "mid": "Mid",
